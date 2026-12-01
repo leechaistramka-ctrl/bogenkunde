@@ -1,0 +1,1581 @@
+<title>Bogenkunde 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: Werkbank – 3D-Bühne links, Steckbrief rechts. Signalfarben aus der Zielscheibe: Gold = Auswahl, Rot = Unterschied. */
+:root{
+  --bg:#eef1ec; --surface:#f8faf6; --stage:#e3e8e0; --line:#d0d7cc; --fg:#17201a; --muted:#5a665d;
+  --gold:#c99600; --gold-soft:#f6e7b4; --gold-ink:#6d5000; --red:#c3372c; --red-soft:#f6d9d5; --blue:#2a659a;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111613; --surface:#171d19; --stage:#141a16; --line:#2a332d; --fg:#e6ebe5; --muted:#99a49b;
+  --gold:#f0bd1e; --gold-soft:#3a3012; --gold-ink:#f3cd5a; --red:#ee5b4f; --red-soft:#3d1b18; --blue:#6aa6dc; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#111613; --surface:#171d19; --stage:#141a16; --line:#2a332d; --fg:#e6ebe5; --muted:#99a49b;
+  --gold:#f0bd1e; --gold-soft:#3a3012; --gold-ink:#f3cd5a; --red:#ee5b4f; --red-soft:#3d1b18; --blue:#6aa6dc; color-scheme:dark; }
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+*{box-sizing:border-box}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+.top{border-bottom:1px solid var(--line);background:var(--surface);padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.brand{display:flex;flex-direction:column;line-height:1.1;margin-right:auto}
+.brand b{font-family:var(--f-display);font-weight:700;font-size:24px;letter-spacing:.01em}
+.brand span{color:var(--muted);font-size:12.5px}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.tab{border:1px solid transparent;background:transparent;border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap;font-weight:500;color:var(--muted)}
+.tab:hover{color:var(--fg);border-color:var(--line)}
+.tab[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-weight:600;font-family:var(--f-display);font-size:15px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--gold);color:#1a1400}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) 410px;min-height:0}
+.stage{position:relative;background:var(--stage);min-height:0;overflow:hidden}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.stage canvas.pointing{cursor:pointer}
+.hint{position:absolute;left:14px;top:12px;font-size:12.5px;color:var(--muted);pointer-events:none;max-width:calc(100% - 28px)}
+.ctrls{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.ctrls > *{pointer-events:auto}
+.group{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px}
+.group button{border:0;background:transparent;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:13px;font-weight:500}
+.group button:hover{background:var(--bg)}
+.toggle{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:13px;cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--gold);width:16px;height:16px;margin:0}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(12px,-130%)}
+.bowlabel{position:absolute;transform:translate(-50%,0);pointer-events:none;font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.02em;text-transform:uppercase;color:var(--fg);background:var(--surface);border:1px solid var(--line);padding:2px 10px;border-radius:6px;white-space:nowrap}
+.bowlabel small{color:var(--muted);font-weight:500;margin-right:6px}
+.legend{position:absolute;right:14px;top:12px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+.panel{overflow:auto;border-left:1px solid var(--line);background:var(--surface);padding:20px 22px 40px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h2{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1.05;margin:4px 0 8px;text-wrap:balance}
+h3{font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;margin:26px 0 8px;color:var(--fg);display:flex;align-items:center;gap:10px}
+h3::after{content:"";flex:1;height:1px;background:var(--line)}
+h4{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-ink)}
+.lead{font-size:17px;font-weight:500;margin:0 0 10px;text-wrap:pretty}
+p{margin:0 0 10px;text-wrap:pretty}
+ul{margin:0;padding-left:18px}
+li{margin:3px 0}
+.specs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
+.specs dt{color:var(--muted);font-size:13px;padding-top:1px}
+.specs dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 11px;font-size:13.5px;cursor:pointer}
+.chip:hover{border-color:var(--gold)}
+.chip.sel{background:var(--gold);border-color:var(--gold);color:#1a1400}
+.chip.uniq{border-color:var(--red);color:var(--red)}
+.chip.muted{cursor:default;opacity:.7;border-style:dashed}
+.callout{background:var(--gold-soft);border-radius:10px;padding:12px 14px;margin:14px 0}
+.callout p:last-child{margin:0}
+.back{border:0;background:transparent;padding:0;margin-bottom:12px;color:var(--muted);cursor:pointer;font-weight:600;font-size:13.5px}
+.back:hover{color:var(--fg)}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13.5px}
+.btn:hover{border-color:var(--gold)}
+.others{display:flex;flex-direction:column;gap:2px}
+.other{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);text-align:left;background:transparent;border-left:0;border-right:0;border-bottom:0;cursor:pointer}
+.other b{font-weight:600;font-size:13.5px}
+.other span{font-size:14px;color:var(--fg)}
+.other.absent span{color:var(--muted);font-style:italic}
+.other:hover b{color:var(--gold-ink)}
+.topics li::marker{color:var(--gold)}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.tag.plan{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.tag.same{background:var(--gold-soft);color:var(--gold-ink)}
+.tag.diff{background:var(--red-soft);color:var(--red)}
+.pickers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.pickers label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pickers select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;font-size:14.5px;text-transform:none;letter-spacing:0;font-weight:500;width:100%}
+.crow{border-top:1px solid var(--line);padding:8px 0}
+.crow .lab{font-size:12.5px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
+.cvals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:3px;font-size:14px}
+.cvals > div{min-width:0}
+.colhead{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-family:var(--f-display);font-weight:600;font-size:16px;text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px}
+.intl{color:var(--muted);font-weight:500;font-size:.9em}
+.intlbig{color:var(--muted);font-size:15px;font-style:italic;margin:-4px 0 8px}
+.bauarten .ba{margin:0 0 10px}.bauarten .ba b{display:block;font-weight:600}.bauarten .ba p{margin:2px 0 0}
+.vids{padding-left:18px;margin:4px 0}.vids li{margin:4px 0}.vids a{color:var(--fg);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:2px}.vids .lang{font-size:12px;color:var(--muted)}
+.cg{margin:0 0 10px}
+.cgl{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+.gloss{display:flex;flex-direction:column}
+.gl{display:flex;flex-direction:column;gap:1px;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);padding:7px 0;cursor:pointer}
+.gl:hover .gt{color:var(--gold-ink)}
+.gt{font-weight:600;font-size:14.5px}
+.gs{font-size:12.5px;color:var(--muted)}
+.gb{font-size:12.5px;color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);margin-top:28px;border-top:1px solid var(--line);padding-top:10px}
+.sub{color:var(--muted);font-size:13.5px}
+
+@media (max-width:880px){
+  html,body{height:auto}
+  .app{height:auto;display:block}
+  main{display:block}
+  .stage{height:62vh;min-height:380px}
+  .panel{border-left:0;border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .other{grid-template-columns:1fr;gap:0}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>Bogenkunde 3D</b><span>Bauteile, Begriffe und Bogentypen im Vergleich</span></div>
+    <nav class="tabs" id="tabs" aria-label="Bogentyp"></nav>
+    <div class="seg" role="group" aria-label="Ansicht">
+      <button id="m-single" aria-pressed="true">Einzeln</button>
+      <button id="m-compare" aria-pressed="false">Vergleich</button>
+      <button id="m-glossar" aria-pressed="false">Begriffe</button>
+    </div>
+  </header>
+  <main>
+    <section class="stage" id="stage">
+      <canvas id="cv" aria-label="3D-Modell des Bogens"></canvas>
+      <div class="hint">Ziehen: drehen · Mausrad/Pinch: zoomen · Rechtsklick/zwei Finger: verschieben · Teil anklicken</div>
+      <div class="legend" id="legend" hidden>
+        <span><i style="background:var(--gold)"></i>Ausgewählt</span>
+        <span><i style="background:var(--red)"></i>Nur bei einem der beiden Bögen</span>
+      </div>
+      <div class="ctrls">
+        <div class="group" role="group" aria-label="Kameraansicht">
+          <button data-view="side">Seite</button>
+          <button data-view="three">Schräg</button>
+          <button data-view="archer">Schützensicht</button>
+          <button data-view="front">Zielsicht</button>
+        </div>
+        <div class="group">
+          <label class="toggle"><input type="checkbox" id="t-arrow" checked> Pfeil</label>
+          <label class="toggle" id="t-diff-wrap" hidden><input type="checkbox" id="t-diff" checked> Unterschiede</label>
+        </div>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+    </section>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+/* =====================================================================
+   WISSENSDATENBANK – hier wird der Inhalt gepflegt.
+   PARTS:  ein Eintrag je Bauteil oder Fachbegriff.
+           titel = deutsche Bezeichnung, intl = internationale (englische) Bezeichnung,
+           gruppe = Kapitel, konzept:true = Fachbegriff ohne eigenes 3D-Teil (zeigt = welches Teil markiert wird),
+           themen = verwandte Einträge.
+   BOWS:   je Bogentyp Kenndaten, Teileliste, bogenspezifische Hinweise je Teil (teile),
+           fehlende Teile (fehlt), Coaching-Hinweise und Vertiefungsthemen.
+   ===================================================================== */
+const GROUPS = [
+  ['bogen','Bogenkörper'],
+  ['montage','Wurfarmbefestigung'],
+  ['sehne','Sehne und Kabel'],
+  ['compound','Compound-Mechanik'],
+  ['anbau','Anbauten und Zubehör'],
+  ['pfeil','Pfeil'],
+  ['wissen','Kennwerte und Physik'],
+  ['tuning','Tuning'],
+  ['technik','Schießtechnik'],
+  ['zielen','Zielmethoden'],
+  ['ausruestung','Schützenausrüstung'],
+  ['pflege','Sicherheit und Pflege']
+];
+
+const PARTS = {
+  /* ---------- Bogenkörper ---------- */
+  mittelteil:{titel:'Mittelteil',intl:'Riser',gruppe:'bogen',syn:'Griffstück, Handstück',
+    kurz:'Das starre Herzstück des Bogens: trägt Griff, Pfeilauflage, Wurfarme und Anbauten.',
+    text:'Das Mittelteil biegt sich beim Auszug nicht. Es verbindet die beiden Wurfarme, nimmt die Bogenhand auf und legt fest, wo der Pfeil liegt. Bei zerlegbaren Bögen (Takedown) sitzen an seinen Enden die Wurfarmtaschen. Masse und Balance bestimmen mit, wie ruhig der Bogen im Anschlag steht und wie er nach dem Lösen reagiert.',
+    merkmale:['Material: laminiertes Hartholz, Aluminium (gegossen oder gefräst), Magnesium, Carbon','Länge typischerweise 17–27 Zoll (ca. 43–69 cm); 25 Zoll ist beim Sportrecurve Standard','Deflex/Reflex: Lage der Wurfarmtaschen relativ zum Griff, beeinflusst Standhöhe und Verzeihen','Gewinde (Bushings) für Stabilisator, Visier, Button, Klicker und Pfeilauflage'],
+    coaching:['Der Druckpunkt der Bogenhand liegt im Griff. Ein lockerer Griff verhindert, dass der Bogen verdreht wird (Torque).','Schwere Mittelteile verzeihen mehr, ermüden aber den Bogenarm schneller.'],
+    themen:['wurfarmtasche','tiller','standhoehe']},
+  griff:{titel:'Griff',intl:'Grip',gruppe:'bogen',syn:'Griffschale, Griffstück',
+    kurz:'Kontaktstelle zur Bogenhand, bestimmt den Druckpunkt.',
+    text:'Der Griff überträgt die Zugkraft vom Bogen auf die Bogenhand. Form, Höhe und Winkel legen fest, wo der Druck auf der Hand liegt, idealerweise auf dem Daumenballen. Bei Sportbögen ist die Griffschale austauschbar. Der tiefste Punkt der Griffkehle heißt Drehpunkt (Pivot Point); von ihm aus wird die Standhöhe gemessen.',
+    merkmale:['Formen: tief (low wrist), mittel (medium), hoch (high wrist), gerade beim Langbogen','Material: Holz, Kunststoff, Leder, Rohhaut, Schnurwicklung','Griffkehle (Throat) und Drehpunkt (Pivot Point) als Messbezug'],
+    coaching:['Druck auf den Daumenballen, Finger locker: Den Bogen nicht festhalten.','Bei jedem Schuss dieselbe Handposition, Markierungen oder Fotos helfen beim Einschleifen.','Ein zu fester Griff zeigt sich oft als Links-rechts-Streuung.'],
+    themen:['standhoehe','fingerschlinge','bogenhand']},
+  pfeilauflage:{titel:'Pfeilauflage',intl:'Arrow Rest',gruppe:'bogen',syn:'Shelf (Auflagefläche), Rest',
+    kurz:'Trägt den Pfeil vor und während des Abschusses in der Höhe.',
+    text:'Je nach Bogentyp ist die Pfeilauflage die Hand des Schützen, eine ins Mittelteil gearbeitete Auflagefläche (Shelf) mit Fell oder Leder, eine Klebe- oder Magnetauflage mit dünnem Arm oder beim Compound eine mechanische Auflage, die beim Schuss wegklappt (Drop-away) oder federt (Launcher).',
+    merkmale:['Varianten: Bogenhand, Shelf, Klebeauflage (Stick-on Rest), Magnetauflage, Drop-away, Launcher','Höhe der Auflage und Nockpunkt bestimmen zusammen den Pfeilabgang','Weiche Beläge dämpfen Geräusche'],
+    coaching:['Beim Auszug den Pfeil nicht mit den Zugfingern von der Auflage drücken.','Wer vom Shelf schießt, nutzt Naturfedern, weil sie bei Kontakt nachgeben.'],
+    themen:['nockpunkt','befiederungsarten']},
+  pfeilanlage:{titel:'Pfeilanlage',intl:'Strike Plate',gruppe:'bogen',syn:'Seitenplatte, Anlageplatte',
+    kurz:'Seitlicher Kontaktpunkt des Pfeils am Mittelteil.',
+    text:'An der Pfeilanlage stützt sich der Pfeil seitlich ab. Beim Lösen biegt er sich um den Bogen herum (Archer’s Paradox) und drückt kurz gegen diese Stelle. Leder, Fell oder Filz dämpfen den Kontakt und schützen Bogen und Befiederung. Ihre Dicke verschiebt den Pfeil seitlich und verändert damit den Center-Shot.',
+    merkmale:['Material: Leder, Fell, Filz, Kunststoff','Beim Sportrecurve übernimmt der Button diese Aufgabe'],
+    coaching:['Schlägt der Pfeil hart an, passt der Spine oft nicht zum Bogen.'],
+    themen:['archers_paradox','spine_dynamisch']},
+  pfeilplatte:{titel:'Pfeilplatte',intl:'Arrow Plate / Arrow Pass',gruppe:'bogen',
+    kurz:'Eingelegte Schutzplatte am Langbogen, über die der Pfeil streicht.',
+    text:'Beim Langbogen ohne Pfeilfenster streicht der Pfeil seitlich am Bogen entlang. Eine kleine Einlage aus Horn, Perlmutt oder Knochen schützt das Holz vor Abrieb an dieser Stelle.',
+    merkmale:['Material: Horn, Perlmutt, Knochen, Leder','Sitzt direkt oberhalb des Griffs auf der Pfeilseite'],
+    coaching:['Pfeile mit Naturfedern verwenden, Kunststoff-Vanes springen über die Hand.'],
+    themen:['archers_paradox']},
+  pfeilfenster:{titel:'Pfeilfenster',intl:'Sight Window',gruppe:'bogen',syn:'Bogenfenster, Ausschnitt',
+    kurz:'Ausschnitt im Mittelteil, damit der Pfeil nahe der Bogenmitte liegt.',
+    text:'Oberhalb des Griffs ist das Mittelteil seitlich ausgeschnitten. Je tiefer der Ausschnitt, desto näher liegt der Pfeil an der Mittelachse (Center-Shot). Reicht er über die Mitte hinaus (past center), wird der Bogen weniger empfindlich gegenüber dem Pfeil-Spine.',
+    merkmale:['Center-Shot: Lage der Pfeilspitze zur Sehnenlinie, von hinten betrachtet','Past-center-Fenster bei modernen Recurves und Compounds'],
+    coaching:['Die Center-Shot-Einstellung ist Grundlage der Pfeilabstimmung (Bare-Shaft-Test).'],
+    themen:['spine_dynamisch','centershot']},
+  wurfarm_oben:{titel:'Oberer Wurfarm',intl:'Upper Limb',gruppe:'bogen',
+    kurz:'Speichert beim Auszug Energie und gibt sie beim Lösen an Sehne und Pfeil ab.',
+    text:'Die Wurfarme sind die Federn des Bogens. Beim Ausziehen biegen sie sich, beim Lösen schnellen sie zurück und beschleunigen den Pfeil. Man unterscheidet den Rücken (Back, Seite zum Ziel), der gedehnt wird, und den Bauch (Belly, Seite zum Schützen), der gestaucht wird. Das dicke Ende in der Wurfarmtasche heißt Wurfarmfuß (Limb Butt). Der obere Arm ist meist etwas schwächer abgestimmt, weil die Sehne oberhalb der Bogenmitte gezogen wird.',
+    merkmale:['Bauweise: Vollholz, Holz-Glasfaser-Laminat, Carbon mit Holz- oder Schaumkern','Aufbau eines Laminat-Wurfarms: Glasfaserbelag – Holzkern (Lamellen) – Glasfaserbelag','Beschriftung bei Takedown-Wurfarmen: Zuggewicht bei 28 Zoll, Bogenlänge, oben/unten'],
+    coaching:['Kratzer oder Splitter auf dem Rücken sind sicherheitsrelevant: Bogen nicht mehr schießen, prüfen lassen.','Zuggewicht wird bei 28 Zoll Auszug angegeben, das tatsächliche Gewicht „am Finger“ hängt vom eigenen Auszug ab.'],
+    themen:['tiller','auszugslaenge','reflex_deflex','zuggewicht','leerschuss']},
+  wurfarm_unten:{titel:'Unterer Wurfarm',intl:'Lower Limb',gruppe:'bogen',
+    kurz:'Arbeitet mit dem oberen Wurfarm zusammen, meist etwas stärker abgestimmt.',
+    text:'Da Bogenhand und Zughand nicht symmetrisch zur Bogenmitte sitzen, ist der untere Wurfarm meist etwas stärker. Beide Arme müssen synchron arbeiten, damit der Nockpunkt beim Schuss gerade nach vorne läuft.',
+    merkmale:['Bei vielen Modellen mit „L“ oder „Lower“ gekennzeichnet','Beim Compound als geteilter (Split Limb) oder durchgehender Wurfarm (Solid Limb)'],
+    coaching:['Wurfarme nicht vertauschen: Oben und unten unterscheiden sich bei vielen Modellen.','Bogen auf dem Mittelteil ablegen, nie auf den Wurfarmspitzen abstellen.'],
+    themen:['tiller']},
+  tips:{titel:'Wurfarmspitzen',intl:'Limb Tips',gruppe:'bogen',syn:'Tips, mit Tip-Verstärkung (Tip Overlay)',
+    kurz:'Verstärkte Enden der Wurfarme, an denen die Sehne sitzt.',
+    text:'An den Tips laufen die Wurfarme dünn aus. Oft sind sie mit Auflagen aus Phenolharz, Micarta, Horn oder Hartholz verstärkt (Tip-Verstärkung, Tip Overlay), damit harte moderne Sehnen sie nicht beschädigen. Die Masse der Enden beeinflusst stark, wie schnell der Bogen ist.',
+    merkmale:['Tip-Verstärkung ist Voraussetzung für HMPE-Sehnen („Fast Flight tauglich“)','Leichte Tips bedeuten mehr Pfeilgeschwindigkeit'],
+    coaching:['Beim Bespannen kontrollieren, dass beide Schlaufen sauber sitzen.','Bogen nie auf die Tips stellen.'],
+    themen:['sehnenkerben','sehnenschlaufe']},
+  hornnocke:{titel:'Hornnocke',intl:'Horn Nock',gruppe:'bogen',
+    kurz:'Aufgesetzte Spitze aus Horn an den Enden des Langbogens.',
+    text:'Beim traditionellen Langbogen sitzen auf den Holzenden kegelförmige Kappen aus Horn. In sie ist die Sehnenkerbe geschnitten. Horn ist zäh, schützt das Holz und verteilt den Druck der Sehnenschlaufe.',
+    merkmale:['Oft am oberen Ende mit längerer Kerbe zum Aufschieben der Schlaufe','Historisch auch aus Knochen'],
+    coaching:['Risse in der Hornnocke vor dem Spannen prüfen.'],themen:['sehnenkerben']},
+  sehnenkerben:{titel:'Sehnenkerbe',intl:'String Groove / String Nock',gruppe:'bogen',
+    kurz:'Kerbe an der Wurfarmspitze, in der die Sehnenschlaufe hält.',
+    text:'Die Sehnenkerben sind seitlich in die Tips eingearbeitet. Sie müssen glatt und gerundet sein, sonst reiben sie die Sehne auf. Beim Recurve läuft die Sehne zusätzlich in einer Rille (String Groove) auf dem Bauch des zurückgebogenen Endes, bis sie am Auflagepunkt abhebt.',
+    merkmale:['Ins Holz, in die Tip-Verstärkung oder in Hornnocken geschnitten','Gerundete Kanten schützen die Schlaufen'],
+    coaching:['Vor dem ersten Schuss prüfen, ob beide Schlaufen vollständig in den Kerben sitzen.','Immer mit Spannschnur (Bow Stringer) bespannen.'],
+    themen:['sehnenschlaufe']},
+
+  /* ---------- Wurfarmbefestigung ---------- */
+  wurfarmtasche:{titel:'Wurfarmtasche',intl:'Limb Pocket',gruppe:'montage',syn:'Wurfarmaufnahme',
+    kurz:'Aufnahme am Ende des Mittelteils, in die der Wurfarmfuß eingesetzt wird.',
+    text:'Bei zerlegbaren Recurves (Takedown) wird der Wurfarmfuß auf der Zielseite (Rückenseite) des Mittelteilendes in die Tasche eingesetzt. Seitliche Wangen führen den Wurfarmfuß, die Auflagefläche (Limb Pad) nimmt die Kraft auf. Einsteigerbögen mit Holzmittelteil verwenden eine Wurfarmschraube mit Passstift, beim ILF-System (International Limb Fitting) rastet der Fuß mit einer Schwalbenschwanzaufnahme auf der Tillerschraube ein und wird von einer Federklinke gehalten.',
+    merkmale:['Systeme: Schraube + Passstift (z. B. Holz-Einsteigerbögen), ILF (Sportrecurve), Formula/herstellereigene Systeme','ILF-Wurfarme sind herstellerübergreifend kompatibel','Compound: Wurfarme fest in Taschen, über Wurfarmschrauben gespannt'],
+    coaching:['Vor dem Schießen prüfen, ob beide Wurfarme vollständig und gerade in den Taschen sitzen.','Bei ILF auf gleiche Einstellung der Tillerschrauben achten (Ausgangslage notieren).'],
+    themen:['wurfarmschraube','tiller'],
+    videos:[['Zusammenbauen und spannen eines Recurvebogens (ASC Göttingen)','https://www.youtube.com/watch?v=d4-WOUGaAqE','de']]},
+  wurfarmschraube:{titel:'Wurfarmschraube',intl:'Limb Bolt',gruppe:'montage',syn:'Tillerschraube (ILF), Rändelschraube',
+    kurz:'Schraube, die den Wurfarm in der Tasche hält; beim ILF-System zugleich Stellschraube.',
+    text:'Bei einfachen Takedown-Bögen klemmt eine Rändelschraube den Wurfarm fest. Beim ILF-System heißt sie Tillerschraube: Wird sie hinein- oder herausgedreht, ändert sich der Winkel des Wurfarms und damit Zuggewicht (etwa ±5–10 %) und Tiller. Eine Kontermutter oder Madenschraube sichert die Einstellung. Beim Compound stellen die Wurfarmschrauben das Zuggewicht ein.',
+    merkmale:['Holz-Takedown: von Hand angezogen, keine Verstellung','ILF: Inbus, Sicherung durch Madenschraube','Compound: Verstellbereich meist ca. 10 lbs'],
+    coaching:['Schrauben vor jedem Training auf festen Sitz prüfen.','Compound: nie weiter herausdrehen, als der Hersteller erlaubt.'],
+    themen:['tiller']},
+  passstift:{titel:'Passstift',intl:'Alignment Pin / Limb Pin',gruppe:'montage',
+    kurz:'Stift, der den Wurfarm seitlich ausrichtet.',
+    text:'Bei Takedown-Bögen mit Wurfarmschraube greift ein Metallstift im Mittelteil in eine Bohrung im Wurfarmfuß. So sitzt der Wurfarm immer gerade in Flucht mit dem Mittelteil.',
+    merkmale:['Verhindert seitliches Verdrehen des Wurfarms'],
+    coaching:['Wurfarm beim Einsetzen zuerst über den Passstift führen, dann Schraube anziehen.'],themen:['wurfarmtasche']},
+
+  /* ---------- Sehne und Kabel ---------- */
+  sehne:{titel:'Sehne',intl:'Bowstring',gruppe:'sehne',
+    kurz:'Überträgt die Energie der Wurfarme auf den Pfeil.',
+    text:'Die Sehne besteht aus vielen Einzelsträngen. Dacron (Polyester) dehnt etwas und schont Holzbögen. HMPE-Materialien (z. B. Dyneema, BCY 8125, „Fast Flight“) dehnen kaum, machen den Bogen schneller und brauchen verstärkte Tips. Bauarten sind die Endlos-Sehne (Endless Loop) und die geflämische Sehne (Flemish Twist). Länge und Verdrehung bestimmen die Standhöhe.',
+    merkmale:['Sehnenlänge meist ca. 3–4 Zoll kürzer als die nominelle Bogenlänge (Recurve)','Strangzahl richtet sich nach Zuggewicht und Material','Regelmäßig wachsen, auf Abrieb prüfen'],
+    coaching:['Standhöhe vor jedem Training messen.','Nie leer schießen (Trockenschuss): Bruch- und Verletzungsgefahr.'],
+    themen:['standhoehe','sehnenschlaufe','mittelwicklung','sehnenpflege','spannschnur']},
+  sehnenschlaufe:{titel:'Sehnenschlaufe',intl:'String Loop',gruppe:'sehne',syn:'mit Endwicklung (End Serving)',
+    kurz:'Schlaufe am Sehnenende, die in der Sehnenkerbe sitzt.',
+    text:'An beiden Enden bildet die Sehne eine Schlaufe, die mit einer Endwicklung (End Serving) geschützt ist. Die obere Schlaufe ist meist größer, damit sie beim Abspannen über den Wurfarm rutschen kann.',
+    merkmale:['Obere Schlaufe größer als die untere','Endwicklung schützt vor Abrieb in der Kerbe'],
+    coaching:['Beim Bespannen kontrollieren, dass die Schlaufe in der Kerbe und nicht verdreht sitzt.'],themen:['sehnenkerben']},
+  mittelwicklung:{titel:'Mittelwicklung',intl:'Center Serving',gruppe:'sehne',
+    kurz:'Schutzumwicklung der Sehne im Bereich von Fingern und Nocke.',
+    text:'Die Mittelwicklung schützt die Sehne vor Abrieb durch Finger, Tab, Release und Pfeilnocke. Ihre Dicke bestimmt, wie fest die Nocke auf der Sehne sitzt.',
+    merkmale:['Material: Monofil oder geflochtenes Wickelgarn','Die Nocke soll hörbar einrasten und bei leichtem Klopfen auf die Sehne abfallen'],
+    coaching:['Aufgeriebene Wicklung früh ersetzen, sie verändert das Lösen.'],themen:['pfeilnocke']},
+  nockpunkt:{titel:'Nockpunkt',intl:'Nocking Point',gruppe:'sehne',
+    kurz:'Markiert, wo die Pfeilnocke auf der Sehne sitzt.',
+    text:'Der Nockpunkt legt die Höhe fest, auf der der Pfeil eingenockt wird. Er sitzt meist einige Millimeter über der Waagerechten zur Pfeilauflage (90°), damit der Pfeil sauber abgeht. Häufig gibt es einen oberen und einen unteren Nockpunkt, zwischen die die Nocke gesetzt wird.',
+    merkmale:['Messing-Klemmring oder gebundener Nockpunkt (Tied-on)','Typisch einige Millimeter bis gut 1 cm über 90°, gemessen mit Bogenwinkel (Bow Square)'],
+    coaching:['Beim mediterranen Griff (ein Finger über, zwei unter der Nocke) liegt der Nockpunkt eher höher.','Höhe mit Bare-Shaft- oder Papiertest einstellen.'],
+    themen:['pfeilauflage','blankschafttest','tuning_reihenfolge']},
+  sehnendaempfer:{titel:'Sehnendämpfer',intl:'String Silencer',gruppe:'sehne',syn:'Puschel, Biberbart',
+    kurz:'Dämpfen Schwingungen und Abschussgeräusch.',
+    text:'Wollpuschel, Gummi- oder Fellstücke auf der Sehne nehmen nach dem Schuss Schwingungsenergie auf. Bei der Jagd zählt das, weil Wild auf das Geräusch reagiert; im Sport macht es den Bogen angenehmer.',
+    merkmale:['Position etwa ein Viertel der Sehnenlänge von den Tips','Kosten ein wenig Pfeilgeschwindigkeit'],
+    coaching:['Ein sehr lauter Bogen deutet oft auf zu niedrige Standhöhe oder unpassende Pfeile hin.'],themen:['standhoehe']},
+  dloop:{titel:'D-Loop',intl:'D-Loop',gruppe:'sehne',syn:'Nockpunktschlaufe',
+    kurz:'Schlaufe auf der Sehne, in die das Release eingehängt wird.',
+    text:'Die D-Loop umschließt die Pfeilnocke oben und unten. Das Release zieht an der Schlaufe statt direkt an der Sehne. So bleibt der Zug gerade, die Nocke wird nicht eingeklemmt und die Mittelwicklung geschont.',
+    merkmale:['Ersetzt den klassischen Nockpunkt','Länge beeinflusst die Auszugslänge um einige Millimeter'],
+    coaching:['D-Loop-Länge mit der Auszugslänge zusammen einstellen.'],themen:['auszugslaenge','release']},
+  peep:{titel:'Peep-Sight',intl:'Peep Sight',gruppe:'sehne',syn:'Lochkimme',
+    kurz:'Lochkimme in der Sehne, die hintere Zielhilfe des Compounds.',
+    text:'Der Peep wird zwischen die Sehnenstränge eingebunden. Im Vollauszug schaut das Auge durch den Peep auf das Scope, wie Kimme und Korn beim Gewehr. Voraussetzung ist ein absolut gleicher Anker.',
+    merkmale:['Verschiedene Lochdurchmesser für Halle und Freien','Mit oder ohne Gummizug (Peep Tube)'],
+    coaching:['Peep-Höhe an die natürliche Kopfhaltung anpassen, nicht den Kopf zum Peep bewegen.'],themen:['scope']},
+  kabel:{titel:'Spannkabel',intl:'Cables',gruppe:'sehne',syn:'Kabel, Buss-Kabel',
+    kurz:'Verbinden die Rollen und synchronisieren die Wurfarme.',
+    text:'Die Kabel laufen von einer Rolle zur gegenüberliegenden Achse oder Rolle. Sie sorgen dafür, dass beide Rollen gleichzeitig drehen und die Wurfarme gleichmäßig gebogen werden.',
+    merkmale:['Dehnungsarmes HMPE-Material','Länge bestimmt Timing und Auszugsgefühl'],
+    coaching:['Arbeiten an Kabeln und Sehne nur mit Bogenpresse und Fachkenntnis.'],themen:['cams','letoff']},
+
+  /* ---------- Compound-Mechanik ---------- */
+  cams:{titel:'Rolle',intl:'Cam',gruppe:'compound',syn:'Exzenter, Exzenterrolle',
+    kurz:'Exzentrisch gelagerte Rolle, die den Kraftverlauf umformt.',
+    text:'Die Rollen sind exzentrisch gelagert. Beim Ausziehen verändern sie die Hebelverhältnisse: Erst steigt das Zuggewicht schnell an, dann fällt es zum Vollauszug hin stark ab (Let-off). Die Sehne läuft in der Sehnenspur, die Kabel in der Kabelspur der Rolle.',
+    merkmale:['Systeme: Single-Cam, Hybrid-Cam, Twin-/Binary-Cam','Feste „Wand“ (Wall) am Vollauszug','Timing: beide Rollen müssen synchron drehen'],
+    coaching:['Bei unsauberem Pfeilflug das Timing prüfen lassen.'],themen:['modul','letoff','achse'],
+    videos:[['How a Compound Bow Works Explained','https://www.youtube.com/watch?v=7NDVb3fr-y0','en']]},
+  modul:{titel:'Auszugsmodul',intl:'Draw Length Module',gruppe:'compound',
+    kurz:'Austauschbares oder verstellbares Teil der Rolle, das die Auszugslänge festlegt.',
+    text:'Über das Modul wird der Punkt eingestellt, an dem die Rolle in die Wand läuft. Damit wird der Compound auf die Auszugslänge des Schützen angepasst, oft in Schritten von einem halben Zoll. Bei manchen Rollen lässt sich am Modul auch der Let-off wählen.',
+    merkmale:['Schritte meist ½ Zoll','Teilweise ohne Bogenpresse verstellbar'],
+    coaching:['Auszugslänge immer am Schützen messen, nicht schätzen.'],themen:['auszugslaenge','letoff']},
+  achse:{titel:'Achse',intl:'Axle',gruppe:'compound',
+    kurz:'Lagerachse der Rolle in der Wurfarmspitze.',
+    text:'Die Rolle dreht sich auf einer Stahlachse, die in Lagern an den Enden der Wurfarme sitzt. Seitlich halten Sicherungsringe (E-Clips) die Achse in Position. Der Abstand der beiden Achsen ist der Achsabstand (Axle-to-Axle, ATA), die übliche Längenangabe beim Compound.',
+    merkmale:['Achsabstand Jagd ca. 30–33 Zoll, Scheibe ca. 37–40 Zoll'],
+    coaching:['Längere Achsabstände sind ruhiger im Anschlag, kürzere handlicher.'],themen:['cams']},
+  kabelfuehrung:{titel:'Kabelführung',intl:'Cable Guard',gruppe:'compound',syn:'Kabelabweiser',
+    kurz:'Stab, der die Kabel seitlich aus der Pfeilbahn hält.',
+    text:'Damit die Kabel Pfeil und Befiederung nicht berühren, drückt ein Stab sie zur Seite. Diese seitliche Last verdreht den Bogen leicht (Torque), was moderne, flexible Führungen verringern.',
+    merkmale:['Starr, flexibel (Flex Guard) oder mit Rollen (Roller Guard)'],
+    coaching:['Befiederung so ausrichten, dass sie Kabel und Auflage frei passiert.'],themen:['kabelgleiter']},
+  kabelgleiter:{titel:'Kabelgleiter',intl:'Cable Slide',gruppe:'compound',
+    kurz:'Gleitstück, auf dem die Kabel an der Kabelführung entlanglaufen.',
+    text:'Der Kabelgleiter sitzt auf dem Stab der Kabelführung und gleitet beim Auszug nach hinten. Er hält beide Kabel geführt und verhindert Abrieb.',
+    merkmale:['Material: reibungsarmer Kunststoff'],coaching:['Regelmäßig auf Verschleiß prüfen.'],themen:['kabelfuehrung']},
+
+  /* ---------- Anbauten und Zubehör ---------- */
+  button:{titel:'Button',intl:'Plunger / Pressure Button',gruppe:'anbau',syn:'Berger-Button',
+    kurz:'Federnde seitliche Pfeilanlage zur Feinabstimmung.',
+    text:'Der Button ist ein gefederter Stift, der seitlich durch das Mittelteil geführt wird und an dem der Pfeil anliegt. Er gibt beim Abschuss kontrolliert nach und gleicht das seitliche Ausweichen des Pfeils aus. Federhärte und Vorstand (Center-Shot) sind einstellbar.',
+    merkmale:['Einstellbar: Federhärte und Vorstand','Sitzt auf Höhe der Pfeilmitte'],
+    coaching:['Den Button erst nach dem Grundtuning (Standhöhe, Tiller, Nockpunkt) einstellen.'],themen:['spine_dynamisch','archers_paradox','centershot','walkback']},
+  klicker:{titel:'Klicker',intl:'Clicker',gruppe:'anbau',
+    kurz:'Signalgeber für die immer gleiche Auszugslänge.',
+    text:'Der Klicker ist ein dünnes Federblech, das außen am Pfeil anliegt. Ist der Pfeil weit genug ausgezogen, rutscht die Spitze durch und das Blech schlägt hörbar gegen das Mittelteil. Für viele Schützen ist das das Signal zum Lösen.',
+    merkmale:['Konstante Auszugslänge bedeutet konstante Energie','Auf Klickerplatte oder Klickerverlängerung montiert'],
+    coaching:['Den Klicker durch Rückenspannung durchziehen, nicht mit dem Arm reißen.','Klickerpanik (Zögern oder Vorauslösen) ist ein häufiges Technikthema.'],themen:['auszugslaenge','rueckenspannung','zielpanik']},
+  visierausleger:{titel:'Visierausleger',intl:'Sight Extension',gruppe:'anbau',syn:'mit Visierhalterung (Sight Mount)',
+    kurz:'Arm, der das Visier nach vorne vom Mittelteil absetzt.',
+    text:'Der Ausleger wird mit der Visierhalterung am Mittelteil verschraubt und bringt das Korn ein Stück vor den Bogen. Je weiter das Korn vom Auge entfernt ist, desto feiner lässt sich zielen; auf weite Distanzen wird der Ausleger manchmal eingefahren, damit die Höhenverstellung reicht.',
+    merkmale:['Material: Aluminium, Carbon','Längenverstellbar'],coaching:['Ausleger nach dem Transport auf festen Sitz prüfen.'],themen:['visierschiene']},
+  visierschiene:{titel:'Höhenschiene',intl:'Elevation Bar / Sight Bar',gruppe:'anbau',syn:'Visierschiene mit Visierblock',
+    kurz:'Senkrechte Schiene, auf der das Korn für jede Entfernung in der Höhe verstellt wird.',
+    text:'Auf der Höhenschiene läuft der Visierblock (Sight Block), der über eine Feingewindeschraube in der Höhe und meist auch seitlich verstellt wird. Eine Skala hilft, Visiermarken für alle Entfernungen zu notieren.',
+    merkmale:['Höhen- und Seitenverstellung (Elevation/Windage)','Skala zum Notieren der Visiermarken'],coaching:['Visiermarken für alle Wettkampfentfernungen notieren.'],themen:['visierkorn']},
+  visierkorn:{titel:'Visierkorn',intl:'Sight Aperture / Sight Pin',gruppe:'anbau',syn:'Tunnel, Ring, Pin',
+    kurz:'Der Zielpunkt des Recurve-Visiers.',
+    text:'Das Korn ist ein Ring, ein Punkt oder ein Leuchtfaden (Fiber Pin) in einem kleinen Tunnel. Beim olympischen Recurve sind Lupen nicht erlaubt; das Korn wird im Anschlag auf die Scheibenmitte gelegt.',
+    merkmale:['Varianten: Ring, Punkt, Fiber-Pin, Tunnel','Recurve: keine Vergrößerung zulässig (WA-Regeln)'],
+    coaching:['Das Visier zeigt Bewegung, verhindert sie aber nicht: Ruhe kommt aus der Haltung.'],themen:['visierschiene']},
+  scope:{titel:'Scope',intl:'Scope / Sight Housing',gruppe:'anbau',syn:'Visiergehäuse',
+    kurz:'Visiergehäuse des Compounds mit Linse, Libelle und Zielpunkt.',
+    text:'Das Scope ist ein Rohr am Visierausleger, in dem Linse, Zielpunkt und Libelle sitzen. Zusammen mit dem Peep in der Sehne ergibt es eine Zwei-Punkt-Visierung.',
+    merkmale:['Durchmesser meist 29–42 mm','Mit Libelle gegen Verkanten'],coaching:['Libelle bei jedem Schuss kontrollieren.'],themen:['linse','libelle','visierpunkt','peep']},
+  linse:{titel:'Linse',intl:'Lens',gruppe:'anbau',syn:'Lupe',
+    kurz:'Vergrößerungsglas im Scope.',
+    text:'Die Linse vergrößert das Ziel, typischerweise 2- bis 6-fach (angegeben in Dioptrien oder als Vergrößerung). Mehr Vergrößerung zeigt jede Bewegung deutlicher.',
+    merkmale:['Nur bei Compound zulässig'],coaching:['Bei Anfängern eher geringe Vergrößerung wählen.'],themen:['scope']},
+  libelle:{titel:'Libelle',intl:'Bubble Level',gruppe:'anbau',syn:'Wasserwaage',
+    kurz:'Zeigt an, ob der Bogen senkrecht gehalten wird.',
+    text:'Schon geringes Verkanten des Bogens verschiebt den Treffpunkt seitlich, besonders auf große und unebene Entfernungen. Die Libelle macht das sichtbar.',
+    merkmale:['Im oder unter dem Scope montiert'],coaching:['Libelle in den Schussablauf einbauen, bevor der Zielvorgang endet.'],themen:['scope']},
+  visierpunkt:{titel:'Visierpunkt',intl:'Sight Dot / Pin',gruppe:'anbau',
+    kurz:'Zielpunkt im Scope, oft als Punkt auf der Linse oder Leuchtfaden.',
+    text:'Der Visierpunkt wird auf das Ziel gelegt. Er kann aufgedruckt, als Leuchtfaden ausgeführt oder ein feiner Ring sein.',
+    merkmale:['Größe nach Entfernung und Auflage wählen'],coaching:['Zielbild ruhig „schweben“ lassen, nicht nachjagen.'],themen:['scope']},
+  langstab:{titel:'Langstab',intl:'Long Rod',gruppe:'anbau',syn:'Mittelstab, Frontstabilisator',
+    kurz:'Stange nach vorne, die den Bogen ruhig hält.',
+    text:'Der Langstab erhöht die Trägheit des Bogens gegen Verdrehen und verschiebt den Schwerpunkt nach vorne. Nach dem Lösen kippt der Bogen kontrolliert nach vorne. Beim Compound heißt er meist Frontstabilisator.',
+    merkmale:['Länge Recurve ca. 26–33 Zoll, Compound ca. 12–33 Zoll','Material: Carbon, Aluminium'],
+    coaching:['Mehr Gewicht ist nicht automatisch besser, die Haltekraft des Bogenarms zählt.'],themen:['vbar','seitenstab','gewichte','daempfer']},
+  verlaengerung:{titel:'Verlängerung',intl:'Extender',gruppe:'anbau',
+    kurz:'Kurzes Zwischenstück zwischen Mittelteil und V-Bar.',
+    text:'Die Verlängerung setzt die V-Bar ein Stück vor das Mittelteil. Damit wirken die Seitenstäbe weiter vorne und das Gleichgewicht des Bogens lässt sich feiner einstellen.',
+    merkmale:['Länge meist 2–5 Zoll'],coaching:['Bogen nach Änderungen an der Stabilisierung neu ausbalancieren.'],themen:['vbar']},
+  vbar:{titel:'V-Bar',intl:'V-Bar',gruppe:'anbau',
+    kurz:'Verbindungsblock für Langstab und Seitenstäbe.',
+    text:'Die V-Bar nimmt nach vorne den Langstab und schräg nach hinten zwei Seitenstäbe auf. Winkel und Ausrichtung sind verstellbar.',
+    merkmale:['Verstellbare Winkel nach unten und zur Seite'],coaching:['Ziel: Bogen hängt im Anschlag ruhig, ohne zu einer Seite zu ziehen.'],themen:['seitenstab','langstab']},
+  seitenstab:{titel:'Seitenstab',intl:'Side Rod / Back Bar',gruppe:'anbau',syn:'Seitenstabilisator',
+    kurz:'Kurzer Stab nach hinten und zur Seite für die Balance.',
+    text:'Seitenstäbe gleichen das Gewicht von Langstab und Visier aus und legen fest, wie der Bogen im Anschlag hängt und nach dem Schuss kippt. Beim olympischen Recurve meist paarig an der V-Bar, beim Compound oft ein einzelner Stab (Back Bar).',
+    merkmale:['Länge meist 10–15 Zoll'],coaching:['Ausrichtung so wählen, dass das Visier im Anschlag senkrecht steht.'],themen:['vbar','gewichte']},
+  daempfer:{titel:'Dämpfer',intl:'Damper',gruppe:'anbau',
+    kurz:'Gummielement, das Vibrationen im Stabilisator schluckt.',
+    text:'Dämpfer aus Gummi oder Elastomer sitzen zwischen Mittelteil und Stabilisator oder an den Stabenden. Sie nehmen Schwingungen nach dem Schuss auf und machen den Bogen ruhiger und leiser.',
+    merkmale:['Unterschiedliche Shore-Härten'],coaching:['Ein ruhiges Schussgefühl erleichtert das Nachhalten.'],themen:['langstab']},
+  gewichte:{titel:'Gewichte',intl:'Weights',gruppe:'anbau',
+    kurz:'Aufschraubbare Gewichtsscheiben an den Stabenden.',
+    text:'Mit Gewichten am Ende der Stäbe wird die Trägheit gezielt erhöht und die Balance eingestellt. Typisch sind Scheiben von 1 bis 4 Unzen.',
+    merkmale:['Am Langstab-Ende wirken Gewichte am stärksten'],coaching:['Gewicht schrittweise erhöhen und Ermüdung beobachten.'],themen:['langstab','seitenstab']},
+  fingerschlinge:{titel:'Fingerschlinge',intl:'Finger Sling',gruppe:'anbau',syn:'Bogenschlinge (Bow Sling)',
+    kurz:'Schlaufe, die den Bogen nach dem Lösen auffängt.',
+    text:'Die Fingerschlinge verbindet Daumen und Zeigefinger vor dem Griff. Der Schütze kann die Bogenhand völlig locker lassen, weil der Bogen nach dem Schuss in der Schlinge hängen bleibt.',
+    merkmale:['Varianten: Fingerschlinge, Handgelenkschlinge, Bogenschlinge am Mittelteil'],
+    coaching:['Wichtig für einen entspannten Griff: Wer Angst hat, den Bogen fallen zu lassen, greift zu.'],themen:['griff','bogenhand','nachhalten']},
+
+  /* ---------- Pfeil ---------- */
+  pfeilschaft:{titel:'Pfeilschaft',intl:'Shaft',gruppe:'pfeil',
+    kurz:'Der Körper des Pfeils; Material, Spine und Länge bestimmen sein Verhalten.',
+    text:'Schäfte gibt es aus Holz (Zeder, Kiefer, Fichte, Esche), Aluminium, Carbon und Alu-Carbon. Die Pfeillänge wird nach AMO/ATA vom Nockgrund bis zum Schaftende ohne Spitze gemessen. Wichtige Kennwerte sind der statische Spine, das Gewicht pro Zoll (GPI), der Durchmesser und die Geradheit. Bei Aluminium beschreibt die Größe z. B. „1916“ Außendurchmesser (19/64 Zoll) und Wandstärke (16/1000 Zoll).',
+    merkmale:['Holz: wird gewogen und nach Spine sortiert, gleiche Pfeile sind Handarbeit','Carbon: leicht, robust, Spine als Zahl (z. B. 500)','Geradheit z. B. ±0,001" (Spitzensport) bis ±0,006"','Cresting (farbige Ringe) zur Kennzeichnung und Zuordnung'],
+    coaching:['Pfeillänge mit Sicherheitszugabe über den Auszug bemessen, besonders bei Anfängern.','Beschädigte Pfeile, besonders Carbon mit Rissen, sofort aussortieren.'],
+    themen:['spine_statisch','spine_dynamisch','pfeilgewicht','foc']},
+  pfeilnocke:{titel:'Nocke',intl:'Nock',gruppe:'pfeil',syn:'Pfeilnocke',
+    kurz:'Hinteres Ende des Pfeils mit dem Schlitz für die Sehne.',
+    text:'Die Nocke hält den Pfeil auf der Sehne. Ihr Schlitz muss zur Mittelwicklung passen: Die Nocke soll hörbar einrasten, aber bei leichtem Klopfen auf die Sehne abfallen. Der Schlitz steht im rechten Winkel zur Leitfeder.',
+    merkmale:['Bauarten: Steck-/Einschubnocke (Push-in), Aufstecknocke (Overnock), Pin-Nocke (Pin Nock), Klebenocke bei Holz','Nockengröße (Groove) passend zur Sehnendicke'],
+    coaching:['Nocken regelmäßig auf Risse prüfen: Eine gerissene Nocke kann einen Trockenschuss verursachen.'],themen:['mittelwicklung','leitfeder','pfeilkontrolle']},
+  leitfeder:{titel:'Leitfeder',intl:'Cock Feather / Index Vane',gruppe:'pfeil',syn:'Hahnenfeder',
+    kurz:'Die andersfarbige Feder, die vom Bogen wegzeigt.',
+    text:'Bei drei Federn im 120°-Abstand ist eine farblich abgesetzt. Sie steht senkrecht zum Nockenschlitz und zeigt beim Einnocken vom Bogen weg. Die beiden anderen heißen Hennenfedern (Hen Feathers). So passiert die Befiederung die Pfeilauflage, ohne anzuschlagen.',
+    merkmale:['Bei Compound mit Drop-away teils nach oben ausgerichtet','Bei vier Federn gibt es keine eindeutige Leitfeder'],
+    coaching:['Einnocken mit der Leitfeder nach außen gehört zur Sicherheitsroutine am Anfang.'],themen:['befiederung','befiederungsarten']},
+  befiederung:{titel:'Befiederung',intl:'Fletching',gruppe:'pfeil',syn:'Hennenfedern (Hen Feathers), Vanes',
+    kurz:'Stabilisiert den Pfeil im Flug über Luftwiderstand und Drall.',
+    text:'Die Befiederung sitzt am hinteren Ende und erzeugt Luftwiderstand, der das Heck hinter die Spitze zieht. Leicht schräg (Offset) oder gedreht (Helical) aufgeklebt, versetzt sie den Pfeil in Rotation. Bei Naturfedern muss die Flügelseite einheitlich sein (Links- oder Rechtsflügel).',
+    merkmale:['Anzahl: meist 3 (120°), auch 4 (90° oder 75°/105°)','Länge typisch 1,75–5 Zoll','Ausrichtung: gerade (Straight), Offset, Helical'],
+    coaching:['Beschädigte Federn erneuern, eine abstehende Feder verändert den Flug deutlich.'],themen:['befiederungsarten','leitfeder','foc']},
+  pfeilspitze:{titel:'Spitze',intl:'Point',gruppe:'pfeil',syn:'Pfeilspitze',
+    kurz:'Vorderes Ende des Pfeils; ihr Gewicht verändert Spine-Verhalten und FOC.',
+    text:'Spitzen werden in Grain (gr) angegeben, 1 Grain = 0,0648 g. Schwere Spitzen machen den Pfeil dynamisch weicher und verschieben den Schwerpunkt nach vorne. Sie werden eingeklebt (Glue-in), eingeschraubt (Screw-in, in ein Insert), aufgeklebt (bei Holz, auf einen Konus) oder aufgesteckt.',
+    merkmale:['Formen: Feldspitze (Field Point), Scheibenspitze (Bullet/Target Point), Bodkin, Stumpfspitze (Blunt), Jagdspitze (Broadhead)','Typische Gewichte: Sportcarbon 80–120 gr, trad. Holzpfeile 100–145 gr, Jagd oft 125 gr und mehr'],
+    coaching:['Spitzen gleich schwer halten, sonst streuen die Pfeile in der Höhe.','Jagdspitzen (Broadheads) gehören nicht auf den Übungsplatz.'],themen:['foc','spine_dynamisch','pfeilgewicht']},
+  einschraubhuelse:{titel:'Einschraubhülse',intl:'Insert',gruppe:'pfeil',syn:'Insert, Einsatz',
+    kurz:'Hülse im Schaftende, in die die Spitze geschraubt wird.',
+    text:'Bei Carbon- und Aluminiumpfeilen wird vorne eine Hülse aus Aluminium oder Messing eingeklebt. Sie nimmt Einschraubspitzen auf. Ihr Gewicht zählt zum Spitzengewicht und damit zum FOC; schwere Messing-Inserts erhöhen gezielt das FOC.',
+    merkmale:['Alternativen: Outsert (außen übergeschoben) bei dünnen Schäften','Verklebung mit Heißkleber oder Epoxid'],
+    coaching:['Nach Treffern auf hartes Material Sitz des Inserts prüfen.'],themen:['foc','pfeilspitze']},
+
+  /* ---------- Fachwissen ---------- */
+  spine_statisch:{titel:'Statischer Spine',intl:'Static Spine',gruppe:'wissen',konzept:true,zeigt:'pfeilschaft',
+    kurz:'Gemessene Biegesteifigkeit eines Schafts unter einem genormten Gewicht.',
+    text:'Für den statischen Spine wird der Schaft im Abstand von 28 Zoll aufgelegt und in der Mitte mit 1,94 lbs (880 g) belastet (ATA/AMO-Messung). Die Durchbiegung in Tausendstel Zoll ist der Spinewert: Ein 500er-Schaft biegt sich 0,500 Zoll durch. Kleinere Zahl bedeutet steiferer Schaft. Holzschäfte werden traditionell in Pfund angegeben (z. B. 45–50 lbs), gemessen nach älterer Norm mit 2 lbs auf 26 Zoll.',
+    merkmale:['Carbon/Alu: Zahlenwert = Durchbiegung (z. B. 400, 500, 600)','Holz: Angabe in lbs, passend zum Zuggewicht','Umrechnung grob: Spinewert ≈ 26 000 / Pfund-Spine'],
+    coaching:['Spinetabellen der Hersteller als Startpunkt nutzen, dann mit Tests feinabstimmen.'],themen:['spine_dynamisch','archers_paradox'],
+    videos:[['Arrow Spine Explained for Beginners','https://www.youtube.com/watch?v=LxWl-cLjCTk','en']]},
+  spine_dynamisch:{titel:'Dynamischer Spine',intl:'Dynamic Spine',gruppe:'wissen',konzept:true,zeigt:'pfeilschaft',
+    kurz:'Wie steif sich der Pfeil im tatsächlichen Schuss verhält.',
+    text:'Der dynamische Spine beschreibt das Biegeverhalten beim Abschuss. Er hängt nicht nur vom statischen Spine ab, sondern auch von Pfeillänge, Spitzengewicht, Insert, Nocke und Befiederung sowie vom Bogen: Zuggewicht, Auszug, Center-Shot, Sehnenmaterial, Standhöhe und Lösetechnik. Ein Pfeil wird dynamisch weicher, wenn er länger ist oder eine schwerere Spitze trägt, und steifer, wenn er gekürzt wird oder eine leichtere Spitze bekommt.',
+    merkmale:['Weicher: längerer Schaft, schwerere Spitze, mehr Zuggewicht, schnellere Sehne','Steifer: kürzerer Schaft, leichtere Spitze, weniger Zuggewicht','Prüfmethoden: Bare-Shaft-Test, Papiertest, Walk-back-Test'],
+    coaching:['Beim Rechtshänder mit Fingern: Unbefiederte Schäfte links der befiederten deuten auf zu steife, rechts auf zu weiche Pfeile hin.','Bei Einsteigern ändert sich das Zuggewicht oft schnell, Pfeile dafür mit Reserve wählen.'],themen:['spine_statisch','archers_paradox','pfeilspitze','button','blankschafttest','papiertest'],
+    videos:[['Unlocking Static vs Dynamic Arrow Spine','https://www.youtube.com/watch?v=z1lWG6UBwho','en'],['Arrow Spine Explained for Beginners','https://www.youtube.com/watch?v=LxWl-cLjCTk','en']]},
+  archers_paradox:{titel:'Archer’s Paradox',intl:'Archer’s Paradox',gruppe:'wissen',konzept:true,zeigt:'pfeilschaft',syn:'Bogenschützen-Paradoxon',
+    kurz:'Der Pfeil biegt sich um den Bogen herum und fliegt trotzdem ins Ziel.',
+    text:'Beim Lösen mit den Fingern rollt die Sehne seitlich von den Fingerkuppen ab. Die Pfeilnocke wird zur Seite gedrückt, der Pfeil biegt sich, schwingt um das Mittelteil herum und richtet sich danach in Flugrichtung aus. Das funktioniert nur, wenn der dynamische Spine passt. Beim Compound mit Release ist die Biegung vor allem senkrecht.',
+    merkmale:['Besonders ausgeprägt bei Bögen ohne Center-Shot (Langbogen, Primitivbogen)','Sichtbar in Zeitlupenaufnahmen'],
+    coaching:['Sauberes, entspanntes Lösen hält die seitliche Auslenkung gering.'],themen:['spine_dynamisch','pfeilanlage'],
+    videos:[['Archer’s Paradox in HD','https://www.youtube.com/watch?v=h5slL4sLaII','en'],['Archer’s Paradox: weicher Pfeil (25 lbs)','https://www.youtube.com/watch?v=osXcQqc1XkA','en'],['Archer’s Paradox: steifer Pfeil (65 lbs)','https://www.youtube.com/watch?v=aeL4xes384M','en']]},
+  foc:{titel:'FOC',intl:'Front of Center',gruppe:'wissen',konzept:true,zeigt:'pfeilspitze',syn:'Vorlastigkeit',
+    kurz:'Wie weit der Schwerpunkt des Pfeils vor seiner Mitte liegt.',
+    text:'FOC (%) = (Abstand Schwerpunkt bis Nockgrund − Pfeillänge / 2) ÷ Pfeillänge × 100. Gemessen wird mit fertiger Spitze, Länge vom Nockgrund bis Schaftende. Ein höheres FOC stabilisiert den Flug, besonders bei Wind und auf große Entfernungen, kostet aber Flachheit der Flugbahn.',
+    merkmale:['Scheibenpfeile meist etwa 7–16 %','Jagdpfeile häufig 10–20 %, teils deutlich mehr','Stellgrößen: Spitzengewicht, Insert, Befiederungsgewicht, Nocke'],
+    coaching:['Erst den Spine passend machen, dann das FOC feinjustieren: Mehr Spitzengewicht verändert beides.'],themen:['pfeilspitze','einschraubhuelse','pfeilgewicht'],
+    videos:[['Arrow FOC: How to measure','https://www.youtube.com/watch?v=DB73YMtw8aE','en']]},
+  pfeilgewicht:{titel:'Pfeilgewicht und GPI',intl:'Arrow Weight / Grains per Inch',gruppe:'wissen',konzept:true,zeigt:'pfeilschaft',
+    kurz:'Gesamtgewicht in Grain und Schaftgewicht pro Zoll.',
+    text:'Das Pfeilgewicht wird in Grain angegeben (1 gr = 0,0648 g). GPI (Grains per Inch) beschreibt das Schaftgewicht pro Zoll. Leichte Pfeile fliegen schneller und flacher, schwere sind leiser, nehmen mehr Energie aus dem Bogen auf und sind windstabiler. Zu leichte Pfeile belasten den Bogen ähnlich wie ein Trockenschuss.',
+    merkmale:['Faustregel Recurve/Langbogen: oft 7–10 gr pro Pfund Zuggewicht','Compound: IBO-Mindestgewicht 5 gr pro Pfund','Herstellerangaben zum Mindestgewicht beachten'],
+    coaching:['Mindestgewicht des Bogenherstellers vor dem Pfeilkauf prüfen.'],themen:['foc','spine_statisch']},
+  befiederungsarten:{titel:'Befiederungsarten',intl:'Fletching Types',gruppe:'wissen',konzept:true,zeigt:'befiederung',
+    kurz:'Naturfedern, Kunststoff-Vanes, Spin Wings und Flu-Flu im Vergleich.',
+    text:'Naturfedern (meist Truthahn) sind leicht, verzeihend und geben beim Kontakt mit Shelf oder Hand nach, sind aber nässeempfindlich. Kunststoff-Vanes sind wetterfest und robust, brauchen aber eine berührungsfreie Auflage. Spin Wings sind gerollte Folienfahnen für Sportrecurve-Pfeile und erzeugen starken Drall. Flu-Flu-Befiederung bremst den Pfeil stark ab und wird für Luftziele genutzt.',
+    merkmale:['Schnittformen bei Federn: Schild (Shield Cut), Parabol (Parabolic), Banana','Vanes: Höhe, Länge und Steifigkeit unterschiedlich','Ausrichtung: Straight, Offset, Helical; bei Federn Links- oder Rechtsflügel'],
+    coaching:['Shelf- und Über-die-Hand-Schießen: Naturfedern.','Mit Klebe- oder Drop-away-Auflage: Vanes oder Spin Wings möglich.'],themen:['befiederung','leitfeder','pfeilauflage']},
+  standhoehe:{titel:'Standhöhe',intl:'Brace Height',gruppe:'wissen',konzept:true,zeigt:'sehne',
+    kurz:'Abstand von der Sehne zum tiefsten Punkt des Griffs.',
+    text:'Die Standhöhe wird senkrecht von der Sehne zum Drehpunkt der Griffkehle gemessen. Sie wird über Verdrehen der Sehne verändert. Zu niedrig: laut, Armschlag, unruhiger Pfeilflug. Zu hoch: weniger Geschwindigkeit. Jeder Bogen hat einen Bereich, in dem er am leisesten und ruhigsten schießt.',
+    merkmale:['Messung mit Bogenwinkel (Bow Square)','Herstellerempfehlung als Startpunkt'],
+    coaching:['Vor jedem Training prüfen, Abweichungen deuten auf Dehnung oder Verdrehen der Sehne hin.'],themen:['sehne','tiller'],
+    videos:[['Understanding Brace Height','https://www.youtube.com/watch?v=QgYfvjssZ94','en'],['Recurve Bogen richtig spannen und Standhöhe','https://www.youtube.com/watch?v=P-yRw1AAI-M','de']]},
+  tiller:{titel:'Tiller',intl:'Tiller',gruppe:'wissen',konzept:true,zeigt:'wurfarm_oben',
+    kurz:'Unterschied der Abstände Sehne–Wurfarmansatz oben und unten.',
+    text:'Gemessen wird senkrecht von der Sehne zum Übergang Wurfarm–Mittelteil, oben und unten. Ist der obere Abstand größer, spricht man von positivem Tiller. Er gleicht aus, dass die Sehne oberhalb der Bogenmitte gezogen wird. Beim ILF-System wird er über die Tillerschrauben eingestellt.',
+    merkmale:['Recurve häufig 3–6 mm positiv (Herstellerangabe beachten)','Bei Holzbögen beim Bau festgelegt'],
+    coaching:['Tiller-Änderungen verändern auch den Nockpunkt, danach neu prüfen.'],themen:['wurfarmschraube','wurfarmtasche','nockpunkt'],
+    videos:[['How to Adjust Brace Height and Tiller on a Recurve Bow','https://www.youtube.com/watch?v=L9j1IrWJ-IE','en']]},
+  auszugslaenge:{titel:'Auszugslänge',intl:'Draw Length',gruppe:'wissen',konzept:true,zeigt:'sehne',
+    kurz:'Wie weit die Sehne im Vollauszug gezogen wird.',
+    text:'Nach AMO/ATA wird die Auszugslänge vom Drehpunkt des Griffs bis zum Nockgrund gemessen und 1¾ Zoll addiert. Grobe Schätzung: Spannweite der Arme in Zoll ÷ 2,5. Bei Bögen ohne Let-off steigt das Zuggewicht mit jedem Zoll Auszug um etwa 2–3 lbs.',
+    merkmale:['Bestimmt Zuggewicht am Finger, Pfeillänge und Spine','Compound: fest über Modul eingestellt'],
+    coaching:['Auszug am Schützen mit Messpfeil bestimmen, nicht nur über Spannweite.'],themen:['spine_dynamisch','modul','klicker']},
+  letoff:{titel:'Let-off',intl:'Let-off',gruppe:'wissen',konzept:true,zeigt:'cams',syn:'Haltegewichtsreduzierung',
+    kurz:'Prozentualer Abfall des Zuggewichts im Vollauszug beim Compound.',
+    text:'Der Let-off gibt an, um wie viel Prozent das Haltegewicht im Vollauszug unter dem Spitzenzuggewicht liegt. Bei 60 lbs und 80 % Let-off hält der Schütze nur noch etwa 12 lbs. Die Kraftzugkurve zeigt Anstieg, Plateau, Tal (Valley) und Wand (Wall).',
+    merkmale:['Typisch 65–90 %','Bei manchen Rollen über Module oder Stopper einstellbar'],
+    coaching:['Hoher Let-off verleitet zum Kollabieren im Anschlag, Rückenspannung trotzdem halten.'],themen:['cams','modul','kraftzugkurve'],
+    videos:[['Compound bows „Let Off“ or „Valley“','https://www.youtube.com/watch?v=34S707KKIPM','en'],['How a Compound Bow Works Explained','https://www.youtube.com/watch?v=7NDVb3fr-y0','en']]},
+  /* ---------- Kennwerte und Physik (Ergänzung) ---------- */
+  zuggewicht:{titel:'Zuggewicht',intl:'Draw Weight',gruppe:'wissen',konzept:true,zeigt:'wurfarm_oben',syn:'Zugkraft',
+    kurz:'Kraft, die bei einer festgelegten Auszugslänge an der Sehne gehalten wird.',
+    text:'Das Zuggewicht wird in englischen Pfund (lbs, 1 lb = 0,454 kg) angegeben, nach AMO/ATA-Norm bei 28 Zoll Auszug. Auf Recurve- und Langbogenwurfarmen steht meist „#30 @ 28“. Wer weiter zieht, hält mehr, wer kürzer zieht, weniger. Das tatsächliche Gewicht am Finger („on the fingers“) misst man mit einer Bogenwaage im eigenen Vollauszug.',
+    merkmale:['Recurve/Langbogen: grob 2–3 lbs je Zoll Abweichung von 28 Zoll','Compound: Spitzenzuggewicht, über Wurfarmschrauben meist um ca. 10 lbs verstellbar','ILF: Tillerschrauben verändern das Zuggewicht um etwa ±5–10 %'],
+    coaching:['Einsteiger mit niedrigem Zuggewicht beginnen: Technik vor Kraft. Zu schwere Bögen führen zu Ausweichbewegungen der Schulter.','Zuggewicht am Finger mit der Bogenwaage im Vollauszug bestimmen und im Trainingsplan notieren.'],themen:['auszugslaenge','kraftzugkurve','spine_dynamisch']},
+  kraftzugkurve:{titel:'Kraftzugkurve',intl:'Draw Force Curve',gruppe:'wissen',konzept:true,zeigt:'sehne',syn:'Kraft-Weg-Kurve, mit Stacking',
+    kurz:'Wie das Zuggewicht über den Auszug ansteigt, und was daraus für Energie und Gefühl folgt.',
+    text:'Trägt man das Zuggewicht über dem Auszugsweg auf, entsteht die Kraftzugkurve. Die Fläche darunter ist die im Bogen gespeicherte Energie. Recurves steigen relativ gleichmäßig an, weil sich die Recurve-Enden im Auszug abrollen und den Hebel verlängern. Kurze und Holzbögen zeigen gegen Ende „Stacking“: Das Gewicht steigt überproportional, der Bogen wird spürbar „hart“. Beim Compound steigt die Kurve steil an, fällt dann über die Rollen ins Tal (Valley) ab und endet an der Wand (Wall).',
+    merkmale:['Stacking: überproportionaler Anstieg am Ende des Auszugs','Gleichmäßige Kurve = mehr gespeicherte Energie bei gleichem Spitzengewicht','Compound: Anstieg, Plateau, Let-off, Tal, Wand'],
+    coaching:['Stacking erschwert einen konstanten Auszug; ein Klicker oder fester Anker hilft, immer an derselben Stelle zu lösen.'],themen:['zuggewicht','letoff','reflex_deflex','wirkungsgrad'],
+    videos:[['Bowology 101: Draw Force Curves and Stacking Curves','https://www.youtube.com/watch?v=rwa8b3fE_1A','en'],['Mastering the Back Wall & Draw Force Curve (Compound)','https://www.youtube.com/watch?v=M1WOkuqX3zo','en']]},
+  reflex_deflex:{titel:'Reflex und Deflex',intl:'Reflex / Deflex',gruppe:'wissen',konzept:true,zeigt:'wurfarm_oben',syn:'Reflex-Deflex-Profil',
+    kurz:'Geometrie von Mittelteil und Wurfarmen relativ zur Sehne.',
+    text:'Reflex heißt: Teile des Bogens zeigen im entspannten Zustand vom Schützen weg, zur Zielseite. Deflex heißt: Sie zeigen zum Schützen. Ein reflexes Mittelteil oder reflexe Wurfarme speichern mehr Energie, machen den Bogen aber schneller und weniger verzeihend. Ein deflexes Mittelteil erhöht die Standhöhe und macht den Bogen ruhiger. Viele Hybrid-Langbögen kombinieren deflexen Griffbereich mit reflexen Wurfarmen (Reflex-Deflex). Der Recurve ist die stärkste Form: Die Enden biegen sich zurück zur Zielseite.',
+    merkmale:['Mittelteil-Geometrie: reflex, gerade oder deflex','Wurfarm-Geometrie: gerade, reflex, recurve','Reflex = schneller, Deflex = verzeihender'],
+    coaching:['Für Einsteiger ist ein leicht deflexes Mittelteil mit moderater Standhöhe verzeihender.'],themen:['standhoehe','kraftzugkurve','handschock']},
+  handschock:{titel:'Handschock',intl:'Hand Shock',gruppe:'wissen',konzept:true,zeigt:'griff',syn:'Nachschlag',
+    kurz:'Rückstoß und Vibration, die nach dem Schuss in der Bogenhand ankommen.',
+    text:'Nicht die gesamte gespeicherte Energie geht in den Pfeil. Der Rest schwingt in Wurfarmen, Sehne und Mittelteil aus und wird als Schlag oder Vibration in der Bogenhand spürbar. Leichte Pfeile, niedrige Standhöhe, schwere Wurfarmspitzen und unsauberes Lösen verstärken ihn. Abhilfe schaffen schwerere Pfeile, passende Standhöhe, Sehnendämpfer und Stabilisierung.',
+    merkmale:['Typisch stärker bei Langbögen und Selfbows','Dämpfung durch Stabilisatoren, Dämpfer, Sehnendämpfer'],
+    coaching:['Starker Handschock kann ein Zeichen für zu leichte Pfeile oder falsche Standhöhe sein, nicht nur für Technikfehler.'],themen:['standhoehe','pfeilgewicht','daempfer','sehnendaempfer']},
+  wirkungsgrad:{titel:'Wirkungsgrad und Pfeilgeschwindigkeit',intl:'Efficiency / Arrow Speed (AMO, IBO)',gruppe:'wissen',konzept:true,zeigt:'wurfarm_oben',
+    kurz:'Wie viel der gespeicherten Energie im Pfeil ankommt und wie Geschwindigkeiten vergleichbar gemessen werden.',
+    text:'Der Wirkungsgrad ist das Verhältnis von Bewegungsenergie des Pfeils zur gespeicherten Energie im Bogen. Er steigt mit dem Pfeilgewicht: Schwere Pfeile holen mehr Energie heraus, fliegen aber langsamer. Hersteller geben Geschwindigkeiten nach Normen an: AMO/ATA (60 lbs, 30 Zoll Auszug, 540-gr-Pfeil) oder IBO (70 lbs, 30 Zoll, 350-gr-Pfeil, also 5 gr pro Pfund). IBO-Werte liegen deshalb deutlich höher. Gemessen wird mit einem Chronographen.',
+    merkmale:['Moderne Recurves: oft rund 75–85 % Wirkungsgrad mit normalen Pfeilen','1 fps ≈ 0,305 m/s','Leichtere Wurfarmspitzen und Sehnen erhöhen die Geschwindigkeit'],
+    coaching:['Geschwindigkeitsangaben verschiedener Bögen nur bei gleicher Norm vergleichen.'],themen:['pfeilgewicht','kraftzugkurve','letoff']},
+
+  /* ---------- Tuning ---------- */
+  tuning_reihenfolge:{titel:'Grundeinstellung und Tuning-Reihenfolge',intl:'Bow Set-up / Tuning Sequence',gruppe:'tuning',konzept:true,zeigt:'sehne',
+    kurz:'In welcher Reihenfolge ein Bogen eingestellt wird, damit sich Schritte nicht gegenseitig aufheben.',
+    text:'Beim Recurve hat sich folgende Reihenfolge bewährt: 1. Wurfarme und Sehne prüfen, Standhöhe einstellen. 2. Tiller einstellen. 3. Nockpunkt setzen (Startwert ca. 3–12 mm über 90°, je nach Bogen und Auflage). 4. Center-Shot ausrichten. 5. Button vorspannen. 6. Pfeilspine mit Bare-Shaft-, Papier- oder Walk-back-Test feinabstimmen. 7. Gruppentests. Jede Änderung einzeln vornehmen und notieren. Beim Compound kommen Rollen-Timing, Auflagenhöhe und Peep-Position hinzu.',
+    merkmale:['Eine Änderung pro Durchgang','Messwerte (Standhöhe, Tiller, Nockpunkt) dokumentieren','Erst Technik stabil, dann Feintuning'],
+    coaching:['Mit Einsteigern nur die Grundeinstellung machen; Feintuning lohnt erst, wenn die Gruppen reproduzierbar sind.','Einstellungsblatt für jeden Schützenbogen anlegen.'],themen:['standhoehe','tiller','nockpunkt','centershot','blankschafttest','papiertest'],
+    videos:[['How to setup and tune an Olympic Recurve bow, Part 1','https://www.youtube.com/watch?v=N7ZqpIcmiEg','en'],['Setting up & tuning a recurve bow','https://www.youtube.com/watch?v=Zs7WKoZ-3dw','en'],['How to Adjust Brace Height and Tiller on a Recurve Bow','https://www.youtube.com/watch?v=L9j1IrWJ-IE','en']]},
+  blankschafttest:{titel:'Bare-Shaft-Test',intl:'Bare Shaft Tuning',gruppe:'tuning',konzept:true,zeigt:'pfeilschaft',syn:'Blankschafttest',
+    kurz:'Unbefiederte und befiederte Pfeile im Vergleich zeigen, ob Spine und Nockpunkt passen.',
+    text:'Man schießt einige befiederte Pfeile und ein bis drei identische, aber unbefiederte Schäfte auf etwa 15–20 m. Die Befiederung korrigiert Flugfehler, der blanke Schaft nicht. Sitzt er seitlich neben der Gruppe, passt der dynamische Spine nicht. Sitzt er höher oder tiefer, ist der Nockpunkt zu korrigieren. Für Rechtshänder mit Fingerlösen: Blankschaft links = Pfeil zu steif, rechts = zu weich. Blankschaft tief = Nockpunkt zu hoch, hoch = Nockpunkt zu tief.',
+    merkmale:['Nur sinnvoll bei sauberer, gleichbleibender Technik','Blankschaft muss gleich schwer sein (Gewicht der Federn ausgleichen)','Für Linkshänder seitlich umgekehrt'],
+    coaching:['Erst Höhe (Nockpunkt) korrigieren, dann Seite (Spine, Button, Spitzengewicht).','Beim Barebow mit String Walking verschiebt sich das Bild je Griffposition an der Sehne.'],themen:['spine_dynamisch','nockpunkt','papiertest','pfeilspitze'],
+    videos:[['How to Bare Shaft Tune a Recurve or Longbow','https://www.youtube.com/watch?v=8k7ryr0pJrE','en'],['Bareshaft Tune for Barebow Recurve String Walking','https://www.youtube.com/watch?v=s1HGcshZQRg','en']]},
+  papiertest:{titel:'Papiertest',intl:'Paper Tuning',gruppe:'tuning',konzept:true,zeigt:'pfeilschaft',syn:'Papierschuss',
+    kurz:'Das Einschussbild in gespanntem Papier zeigt, wie der Pfeil den Bogen verlässt.',
+    text:'In einem Rahmen wird Papier gespannt und aus 1–2 m Abstand durchschossen, das Ziel steht dahinter. Ein runder Einschuss mit drei Federschnitten direkt dahinter zeigt sauberen Flug. Ein Riss nach oben oder unten deutet auf den Nockpunkt (bzw. beim Compound auf die Auflage), ein seitlicher Riss auf Spine, Center-Shot oder Button. Beim Fingerlösen ist das Bild durch das Archer’s Paradox weniger eindeutig als beim Compound.',
+    merkmale:['Besonders verbreitet beim Compound','Bei Fingerlösen ergänzend zu Bare-Shaft und Walk-back','Mehrere Schüsse auswerten, nicht nur einen'],
+    coaching:['Abstand zum Papier variieren: Ein Riss, der mit mehr Abstand kleiner wird, ist eher harmlos.'],themen:['blankschafttest','nockpunkt','centershot'],
+    videos:[['How to Paper Tune Traditional Bows','https://www.youtube.com/watch?v=3iW44PDg-sE','en'],['Paper tuning recurve bow','https://www.youtube.com/watch?v=LhTMkRR2p68','en'],['How to Paper Tune a Compound Bow','https://www.youtube.com/watch?v=zwO5ruc9M7A','en']]},
+  centershot:{titel:'Center-Shot',intl:'Centershot',gruppe:'tuning',konzept:true,zeigt:'pfeilfenster',syn:'Pfeil-Mittellage',
+    kurz:'Seitliche Lage der Pfeilspitze zur Sehnenlinie.',
+    text:'Von hinten betrachtet wird die Sehne mit der Mitte der Wurfarme ausgerichtet. Beim Recurve mit Button steht die Pfeilspitze dann leicht außerhalb der Sehnenlinie (für Rechtshänder links, etwa eine halbe Schaftbreite). Beim Compound mit Release steht der Pfeil genau in der Sehnenlinie. Bögen mit Fenster bis über die Mitte („cut past center“) erlauben diese Einstellung, Langbögen ohne Fenster nicht: Dort muss der Spine das ausgleichen.',
+    merkmale:['Einstellung über Button-Position oder Auflage','Hilfsmittel: Ausrichtlehre, Wurfarm-Lineale (Limb Gauges)'],
+    coaching:['Center-Shot vor Spinetests einstellen und markieren, sonst sind Testergebnisse nicht vergleichbar.'],themen:['button','pfeilfenster','walkback','archers_paradox']},
+  walkback:{titel:'Walk-back-Test',intl:'Walk-back Tuning',gruppe:'tuning',konzept:true,zeigt:'button',
+    kurz:'Mit dem gleichen Haltepunkt auf mehrere Entfernungen schießen und die Linie der Treffer auswerten.',
+    text:'Man zielt mit derselben Visiereinstellung auf einen Punkt oben auf der Scheibe und schießt aus 10, 20, 30 und 40 m. Die Treffer sollen senkrecht untereinander liegen. Läuft die Linie schräg nach links oder rechts weg, wird der Button bzw. die Pfeilanlage seitlich verstellt, bis die Linie gerade ist. Damit wird der Center-Shot im Schuss überprüft.',
+    merkmale:['Für Bögen mit Button oder verstellbarer Anlage','Ergänzt Bare-Shaft- und Papiertest'],
+    coaching:['Bei Wind und unsauberer Technik ist das Ergebnis wertlos, Test nur bei ruhigen Bedingungen.'],themen:['centershot','button','blankschafttest']},
+
+  /* ---------- Schießtechnik ---------- */
+  schussablauf:{titel:'Schussablauf',intl:'Shot Cycle / Shot Sequence',gruppe:'technik',konzept:true,zeigt:'sehne',syn:'Bewegungsablauf',
+    kurz:'Die feste Folge von Teilbewegungen, die jeden Schuss gleich macht.',
+    text:'Ein gängiges Grundschema: Stand – Einnocken – Fingerplatzierung und Bogenhand – Vorspannung (Set-up) mit Bogenschulter tief – Auszug mit Rückenmuskulatur – Ankern – Transfer und Halten (Zielen, Klicker) – Lösen durch Weiterführen der Rückenspannung – Nachhalten – Nachbereitung. Im Leistungssport sind ausgearbeitete Modelle verbreitet, etwa der KSL-Schussablauf nach Kisik Lee. Für Traditionelle gilt der gleiche Kern: gleicher Auszug, gleicher Anker, gleiches Lösen.',
+    merkmale:['Jeder Schritt hat ein Kontrollmerkmal','Gleichbleibender Rhythmus','Abbrechen und neu ansetzen, wenn ein Schritt nicht stimmt'],
+    coaching:['Den Ablauf in Worte fassen lassen: Schützen, die ihn benennen können, korrigieren sich leichter selbst.','Zuerst ohne Ziel auf kurze Distanz (Blank Bale) automatisieren.'],themen:['stand','bogenhand','anker','loesen','nachhalten','rueckenspannung']},
+  stand:{titel:'Stand',intl:'Stance',gruppe:'technik',konzept:true,zeigt:'griff',syn:'Fußstellung',
+    kurz:'Fußstellung und Körperhaltung zur Schießlinie.',
+    text:'Die Füße stehen etwa schulterbreit, die Schießlinie verläuft zwischen ihnen. Beim parallelen (geraden) Stand stehen die Fußspitzen auf einer Linie zum Ziel, beim offenen Stand ist der zielseitige Fuß etwas zurückgenommen, beim geschlossenen etwas vor. Das Gewicht ist gleichmäßig verteilt, das Becken stabil, der Oberkörper aufrecht ohne Hohlkreuz.',
+    merkmale:['Paralleler Stand: Einsteigerstandard','Offener Stand: mehr Stabilität bei Wind, Freiraum für die Sehne','Im Gelände: Stand an das Terrain anpassen, Oberkörper-T bleibt'],
+    coaching:['Fußposition auf der Linie markieren lassen, damit sie reproduzierbar wird.'],themen:['schussablauf','bogenhand']},
+  bogenhand:{titel:'Bogenhand und Griff',intl:'Bow Hand / Grip',gruppe:'technik',konzept:true,zeigt:'griff',syn:'Griffhaltung, Bogenarm',
+    kurz:'Wie die Hand den Bogen hält, ohne ihn zu verdrehen.',
+    text:'Der Druck des Bogens liegt auf dem Daumenballen, die Linie geht durch das Handgelenk in den Arm. Die Finger sind locker, der Bogen wird nicht festgehalten, sondern gestützt; eine Fingerschlinge oder Handgelenkschlinge fängt ihn nach dem Schuss auf. Der Bogenarm ist gestreckt, aber nicht überstreckt, der Ellenbogen wird aus der Sehnenbahn gedreht. Die Bogenschulter bleibt tief.',
+    merkmale:['Druckpunkt: Daumenballen, nicht ganze Handfläche','Handgelenk: tief, mittel oder hoch, abhängig von der Griffschale','Verdrehen (Torque) verschlechtert Gruppierung'],
+    coaching:['Sehnenschlag am Unterarm ist meist ein Zeichen für falsche Ellenbogenstellung.','Lockere Finger vorher ohne Pfeil üben lassen.'],themen:['griff','fingerschlinge','armschutz','handschock']},
+  fingerplatzierung:{titel:'Fingerplatzierung an der Sehne',intl:'String Hand / Hook',gruppe:'technik',konzept:true,zeigt:'nockpunkt',syn:'Haken, Zuggriff',
+    kurz:'Mediterraner Griff oder drei Finger unter dem Pfeil.',
+    text:'Beim mediterranen Griff (Mediterranean Draw) liegt ein Finger über, zwei liegen unter der Nocke. Er ist Standard im olympischen Recurve und häufig im traditionellen Schießen. Beim Griff „drei unter“ (Three Under) liegen alle drei Finger unter der Nocke, der Pfeil sitzt näher am Auge, was das Zielen mit der Pfeilspitze (Point of Aim, Barebow) erleichtert. Die Sehne liegt im ersten Fingergelenk oder leicht davor, der Handrücken bleibt entspannt.',
+    merkmale:['Mediterran: ein Finger über, zwei unter der Nocke','Drei unter: Barebow, Point of Aim, String Walking','Daumengriff (Thumb Draw): bei Reiterbögen, mit Daumenring'],
+    coaching:['Der Haken wird vor dem Auszug fertig gesetzt und danach nicht mehr verändert.'],themen:['tab','handschuh','stringwalking','anker']},
+  anker:{titel:'Ankern',intl:'Anchor',gruppe:'technik',konzept:true,zeigt:'sehne',syn:'Ankerpunkt',
+    kurz:'Fester Bezugspunkt der Zughand im Gesicht.',
+    text:'Im Vollauszug liegt die Zughand an einem festen Punkt im Gesicht an. Beim olympischen Recurve meist unter dem Kinn, die Sehne berührt Kinn und Nase. Traditionell oft am Mundwinkel oder Jochbein (Seitenanker). Beim Compound wird die Releasehand an Kiefer oder Ohr angelegt, die Sehne berührt die Nase, der Peep fixiert das Auge. Der Anker bestimmt Auszugslänge, Abstand Pfeil–Auge und damit das Zielbild.',
+    merkmale:['Kinnanker: lang und tief, für Visierschützen','Mundwinkel-/Seitenanker: kurz und hoch, für Instinktiv- und Gap-Schützen','Kontrollpunkte: Zeigefinger, Sehne an der Nase'],
+    coaching:['Mehrere Kontaktpunkte machen den Anker reproduzierbar.','Wechsel des Ankers verändert Spine-Verhalten und Visiermarken.'],themen:['auszugslaenge','fingerplatzierung','sehnenbild','loesen'],
+    videos:[['Grundtechnik Bogenschießen (7): Richtig ankern','https://www.youtube.com/watch?v=umZLCnAA9wo','de'],['Training Bogenschießen: Bessere Ergebnisse mit konstantem Anker','https://www.youtube.com/watch?v=kRHcM-Y6WY0','de']]},
+  loesen:{titel:'Lösen',intl:'Release / Loose',gruppe:'technik',konzept:true,zeigt:'sehne',syn:'Ablass',
+    kurz:'Die Finger geben die Sehne frei, ohne sie seitlich zu stören.',
+    text:'Beim Fingerlösen entspannen sich die Finger der Zughand, während die Rückenspannung weiterläuft. Die Hand bewegt sich dadurch nach hinten am Hals entlang (dynamisches Lösen). Aktives Öffnen der Finger oder ein Nachvornegehen der Hand (Kriechen) stört den Pfeilflug. Beim Compound löst ein mechanisches Release, idealerweise überraschend durch Rückenspannung oder gleichmäßigen Druck.',
+    merkmale:['Statisches Lösen: Hand bleibt am Anker, häufig bei Traditionellen','Dynamisches Lösen: Hand gleitet nach hinten','Fehler: Zupfen, Kriechen, Wegreißen'],
+    coaching:['Lösefehler zeigen sich oft als seitliche Streuung bei Rechtshändern links/rechts.','Mit Gummiband oder Theraband trocken üben.'],themen:['rueckenspannung','nachhalten','archers_paradox','release'],
+    videos:[['Bogensportwissen To Go No. 11: Das richtige Lösen beim Bogenschießen','https://www.youtube.com/watch?v=SKM2RpLfQbQ','de'],['Traditionelles Bogenschießen für Einsteiger: Das Lösen','https://www.youtube.com/watch?v=kts3tegdYz0','de']]},
+  rueckenspannung:{titel:'Rückenspannung',intl:'Back Tension',gruppe:'technik',konzept:true,zeigt:'sehne',syn:'Zug aus dem Rücken',
+    kurz:'Der Auszug wird von den Schulterblattmuskeln gehalten, nicht vom Arm.',
+    text:'Im Vollauszug bewegt sich das Schulterblatt der Zugseite Richtung Wirbelsäule; der Unterarm ist nur „Haken“. Die Rückenmuskulatur (v. a. Rhomboiden und unterer Trapezius) hält die Last. So bleibt der Auszug stabil und das Lösen kann aus einer weiterlaufenden Bewegung entstehen. Beim Compound mit Back-Tension-Release löst genau diese Bewegung den Schuss aus.',
+    merkmale:['Ellenbogen der Zughand in Verlängerung des Pfeils oder leicht dahinter','Bogenschulter bleibt tief'],
+    coaching:['Partner berührt das Schulterblatt, damit der Schütze die Bewegung spürt.','Mit Gummiband (Formaid) ohne Bogen trainieren.'],themen:['schussablauf','loesen','klicker','release']},
+  nachhalten:{titel:'Nachhalten',intl:'Follow-through',gruppe:'technik',konzept:true,zeigt:'griff',
+    kurz:'Haltung und Zielbild nach dem Lösen kurz beibehalten.',
+    text:'Nach dem Lösen bleiben Bogenarm und Blick auf das Ziel gerichtet, bis der Pfeil eingeschlagen ist. Die Zughand endet in der Verlängerung der Bewegung hinter dem Kopf. Das Nachhalten verhindert, dass der Schütze schon während des Lösens den Bogen absenkt oder nachschaut (Peeking).',
+    merkmale:['Bogen fällt nach vorne in die Schlinge','Zielbild bleibt erhalten'],
+    coaching:['Lassen Sie den Schützen nach dem Schuss bis drei zählen, bevor er sich bewegt.'],themen:['loesen','fingerschlinge','schussablauf']},
+  zielpanik:{titel:'Zielpanik',intl:'Target Panic',gruppe:'technik',konzept:true,zeigt:'sehne',syn:'Goldfieber',
+    kurz:'Unwillkürliches Lösen oder Nicht-lösen-Können, sobald das Ziel im Visier ist.',
+    text:'Zielpanik zeigt sich als vorzeitiges Lösen, Einfrieren außerhalb der Mitte, Zucken beim Lösen oder Kurzziehen. Sie entsteht, wenn der Schuss bewusst „ausgelöst“ wird, sobald das Zielbild passt. Gegenmittel sind Blank-Bale-Training (Schießen ohne Zielbild aus kurzer Distanz), Klicker, Back-Tension-Release und ein klarer Schussablauf mit Fokus auf den Prozess statt auf das Ergebnis.',
+    merkmale:['Tritt bei allen Bogenklassen auf, besonders bei Visier und Compound','Oft schleichender Beginn'],
+    coaching:['Frühe Anzeichen ernst nehmen und den Schützen zurück auf kurze Distanz und Blank Bale holen.'],themen:['schussablauf','klicker','release']},
+
+  /* ---------- Zielmethoden ---------- */
+  augendominanz:{titel:'Augendominanz',intl:'Eye Dominance',gruppe:'zielen',konzept:true,zeigt:'griff',syn:'Führungsauge',
+    kurz:'Welches Auge beim Zielen führt, entscheidet über Rechts- oder Linkshandbogen.',
+    text:'Test: Mit beiden Augen offen durch ein kleines Dreieck aus beiden Händen ein entferntes Objekt anvisieren, dann abwechselnd ein Auge schließen. Bleibt das Objekt sichtbar, ist das offene Auge dominant. Bei Kreuzdominanz (z. B. rechtshändig, linkes Auge führt) schießen Einsteiger oft besser mit dem zum Auge passenden Bogen oder schließen bzw. abdecken das führende Auge.',
+    merkmale:['Kinder ändern die Dominanz manchmal noch','Instinktivschießen setzt beidäugiges Sehen voraus, das macht Kreuzdominanz besonders relevant'],
+    coaching:['Den Test vor der ersten Bogenausgabe machen.','Bei unklaren Ergebnissen mehrfach und auf verschiedene Distanzen testen.'],themen:['instinktiv','sehnenbild','visierkorn'],
+    videos:[['Archery Basics: Eye Dominance','https://www.youtube.com/watch?v=LtQuCW_E9Jg','en'],['How to Identify Your Dominant Eye: Archery Tip','https://www.youtube.com/watch?v=j1pYN_QcI1w','en']]},
+  instinktiv:{titel:'Instinktives Schießen',intl:'Instinctive Shooting',gruppe:'zielen',konzept:true,zeigt:'pfeilschaft',syn:'Intuitives Schießen',
+    kurz:'Zielen ohne bewusste Bezugspunkte, nur mit dem Blick auf das Ziel.',
+    text:'Der Schütze konzentriert sich nur auf den Zielpunkt, Bogen und Pfeil werden peripher wahrgenommen. Entfernung und Flugbahn werden über Erfahrung erfasst, ähnlich wie beim Ballwurf. Verbreitet bei Primitiv-, Langbogen- und Jagdrecurveschützen sowie im 3D-Parcours. Voraussetzung: sehr gleichbleibende Technik und viele Wiederholungen.',
+    merkmale:['Kein Visier, keine Markierungen','Seitenanker am Mundwinkel oder Jochbein, oft mit gekantetem Bogen'],
+    coaching:['Auf kurzen Distanzen beginnen und den Blick auf einen kleinen Punkt richten („Pick a spot“).'],themen:['gapshooting','pointofaim','augendominanz','anker'],
+    videos:[['Turbo Tipps fürs Intuitive Bogenschießen: Richtig Ankern & die Haltung mit dem traditionellen Bogen','https://youtube.com/watch?pp=0gcJCY0JAYcqIYzv&v=rUnKnkBnLgo','de']]},
+  gapshooting:{titel:'Gap-Shooting',intl:'Gap Shooting',gruppe:'zielen',konzept:true,zeigt:'pfeilspitze',syn:'Lückenzielen',
+    kurz:'Die Lücke zwischen Pfeilspitze und Zielpunkt bewusst einschätzen.',
+    text:'Der Schütze sieht die Pfeilspitze unterhalb (selten oberhalb) des Zielpunkts und lernt für jede Entfernung die passende Lücke (Gap). Auf der „Point-on“-Entfernung liegt die Spitze direkt auf dem Ziel. Zwischen bewusstem Gap-Shooting und Instinktivschießen gibt es viele Mischformen (Split Vision).',
+    merkmale:['Gap hängt von Anker, Pfeilgeschwindigkeit und Abstand Auge–Pfeil ab','Bei kurzem Anker größere Gaps'],
+    coaching:['Gaps auf bekannten Entfernungen systematisch erarbeiten und notieren lassen.'],themen:['pointofaim','instinktiv','stringwalking']},
+  pointofaim:{titel:'Point of Aim',intl:'Point of Aim (POA)',gruppe:'zielen',konzept:true,zeigt:'pfeilspitze',syn:'Zielpunkt-Methode',
+    kurz:'Die Pfeilspitze wird auf einen Hilfspunkt vor, über oder unter dem Ziel gelegt.',
+    text:'Mit festem Kinnanker ergibt sich für jede Entfernung ein Punkt, auf den die Pfeilspitze gelegt werden muss, um die Mitte zu treffen. Auf kurzen Distanzen liegt er weit unter der Scheibe, auf der Point-on-Entfernung in der Mitte. Historisch die Zielmethode der Langbogen-Turnierschützen, heute vor allem im Blankbogen.',
+    merkmale:['Kombinierbar mit String Walking oder Face Walking','Feste Ankertechnik notwendig'],
+    coaching:['Hilfspunkt mit Markern auf dem Boden visualisieren.'],themen:['gapshooting','stringwalking','anker']},
+  stringwalking:{titel:'String Walking und Face Walking',intl:'String Walking / Face Walking',gruppe:'zielen',konzept:true,zeigt:'sehne',syn:'Sehnenwandern, Gesichtswandern',
+    kurz:'Fingerposition an der Sehne oder Ankerhöhe im Gesicht je Entfernung verändern.',
+    text:'Beim String Walking greift der Schütze je nach Entfernung unterschiedlich weit unterhalb der Nocke an die Sehne; Markierungen am Tab (Crawls) helfen. Die Pfeilspitze liegt so immer auf der Scheibenmitte. Beim Face Walking bleibt der Griff gleich, der Anker wandert im Gesicht nach oben oder unten. Beides ist im Blankbogen (Barebow) verbreitet; in vielen traditionellen Klassen ist String Walking nicht erlaubt.',
+    merkmale:['Verändert den Tiller dynamisch, daher spezielle Abstimmung nötig','Oft stiffere Pfeile notwendig','Regelwerk der Klasse prüfen'],
+    coaching:['Erst festen Anker und Point of Aim beherrschen, dann String Walking einführen.'],themen:['pointofaim','fingerplatzierung','tab','tiller'],
+    videos:[['How to String Walk a Barebow','https://www.youtube.com/watch?v=-q0bdpNAyP4','en'],['Barebow String Walking Tutorial','https://www.youtube.com/watch?v=57g--R2jEWs','en'],['String walking or crawling mistakes and fixes','https://www.youtube.com/watch?v=XdnRLoVNjTA','en']]},
+  sehnenbild:{titel:'Sehnenbild',intl:'String Alignment / String Picture',gruppe:'zielen',konzept:true,zeigt:'sehne',
+    kurz:'Wo die Sehne im Vollauszug vor dem Auge gesehen wird.',
+    text:'Im Vollauszug sieht der Schütze die Sehne unscharf vor dem Visier oder dem Bogen. Liegt sie immer an derselben Stelle (z. B. am rechten Rand des Visiertunnels oder am Fenster), ist der Kopf- und Ankerpunkt gleich. Ein wanderndes Sehnenbild führt zu seitlicher Streuung, besonders auf große Distanzen.',
+    merkmale:['Beim Compound übernimmt der Peep diese Kontrolle','Für Barebow und Visier gleichermaßen wichtig'],
+    coaching:['Das Sehnenbild mit einer Skizze beschreiben lassen.'],themen:['anker','visierkorn','peep','augendominanz'],
+    videos:[['String Alignment Explained for Barebow, Recurve, and Traditional','https://www.youtube.com/watch?v=1dniuNr60DI','en']]},
+
+  /* ---------- Schützenausrüstung ---------- */
+  tab:{titel:'Tab',intl:'Finger Tab',gruppe:'ausruestung',konzept:true,zeigt:'sehne',syn:'Fingerschutz, Fingerling',
+    kurz:'Leder- oder Kunststoffplatte, die die Zugfinger schützt.',
+    text:'Der Tab besteht aus einer oder mehreren Lagen (z. B. Cordovan, Kalbsleder, Kunststoff) auf einer Platte mit Fingerspreizer, oft mit Ankerplatte (Shelf) für den Kinnanker. Er sorgt für ein gleichmäßiges, glattes Lösen. Barebow-Tabs haben häufig Markierungen für String Walking.',
+    merkmale:['Spreizer verhindert das Kneifen der Nocke','Ankerplatte als zusätzlicher Kontaktpunkt','Größe passend zur Hand'],
+    coaching:['Den Tab so kürzen, dass er nicht über die Fingerspitzen hinausragt.'],themen:['fingerplatzierung','handschuh','stringwalking']},
+  handschuh:{titel:'Schießhandschuh',intl:'Shooting Glove',gruppe:'ausruestung',konzept:true,zeigt:'sehne',
+    kurz:'Lederhandschuh mit drei Fingerlingen für die Zughand.',
+    text:'Bei traditionellen Schützen verbreitet. Er bleibt an der Hand, auch wenn Pfeile geholt werden, und eignet sich für das Schießen mit Seitenanker. Er ist weniger präzise als ein Tab, weil sich die Kontaktfläche mit dem Verschleiß verändert.',
+    merkmale:['Schützt Zeige-, Mittel- und Ringfinger','Leder wird mit der Zeit glatt'],
+    coaching:['Abgenutzte Handschuhe führen zu „Zupfen“, rechtzeitig ersetzen.'],themen:['tab','fingerplatzierung']},
+  armschutz:{titel:'Armschutz',intl:'Arm Guard / Bracer',gruppe:'ausruestung',konzept:true,zeigt:'griff',syn:'Armschild',
+    kurz:'Schützt den Unterarm der Bogenhand vor Sehnenschlag.',
+    text:'Der Armschutz aus Kunststoff oder Leder liegt an der Innenseite des Bogenunterarms. Er verhindert Verletzungen und dass Kleidung die Sehne bremst. Bei richtiger Technik streift die Sehne den Arm kaum.',
+    merkmale:['Pflicht bei Einsteigern','Größe nach Unterarmlänge'],
+    coaching:['Häufiger Sehnenschlag weist auf Ellenbogenstellung, Bogenhand oder zu niedrige Standhöhe hin.'],themen:['bogenhand','standhoehe']},
+  brustschutz:{titel:'Brustschutz',intl:'Chest Guard',gruppe:'ausruestung',konzept:true,zeigt:'sehne',
+    kurz:'Netz- oder Stoffteil, das Kleidung und Brust aus der Sehnenbahn hält.',
+    text:'Der Brustschutz drückt Kleidung flach an den Körper und verhindert, dass die Sehne an Kleidung oder Brust hängen bleibt. Besonders nützlich bei Frauen, weiter Kleidung und offenem Stand.',
+    merkmale:['Auf der Bogenseite getragen'],coaching:['Bei Sehnenkontakt an der Kleidung zuerst den Brustschutz, dann die Technik prüfen.'],themen:['stand','armschutz']},
+  koecher:{titel:'Köcher',intl:'Quiver',gruppe:'ausruestung',konzept:true,zeigt:'pfeilschaft',
+    kurz:'Behälter für die Pfeile: Gürtel-, Rücken-, Seiten- oder Bogenköcher.',
+    text:'Der Gürtel- oder Seitenköcher ist auf Scheibenplätzen Standard. Traditionelle Schützen nutzen oft Rückenköcher oder Seitenköcher, Jäger Bogenköcher, die am Bogen montiert sind. Viele Köcher haben Fächer für Werkzeug, Ersatznocken und Scorebuch.',
+    merkmale:['Pfeile sollten sich nicht gegenseitig die Federn zerdrücken','Bogenköcher verändern Gewicht und Balance des Bogens'],
+    coaching:['Einheitliche Köcherseite (zielabgewandte Hand) für sicheres Nachladen vorgeben.'],themen:['befiederung','pfeilkontrolle']},
+  release:{titel:'Release',intl:'Release Aid',gruppe:'ausruestung',konzept:true,zeigt:'dloop',syn:'Auslöser, Löser',
+    kurz:'Mechanisches Hilfsmittel, das die Sehne über die D-Loop freigibt.',
+    text:'Gängige Bauarten: Handgelenk-Release (Wrist Strap / Index) mit Zeigefingerabzug, vor allem bei der Jagd; Daumenrelease (Thumb Trigger) in der Hand gehalten; Back-Tension- oder Hinge-Release, das über eine Drehbewegung durch Rückenspannung auslöst; widerstandsaktiviertes Release (Resistance/Tension-activated), das bei einer eingestellten Zugkraft auslöst. Ziel ist immer ein überraschender Schuss.',
+    merkmale:['Klickt in die D-Loop, nicht direkt in die Sehne','Auslösekraft (Trigger Tension) einstellbar','Getragen am Handgelenk oder frei in der Hand'],
+    coaching:['Releaseschützen niemals mit dem Bogen auf Personen zielen lassen: Fehlauslösungen sind häufiger als beim Fingerlösen.','Neue Releases zuerst auf kurze Distanz (Blank Bale) einüben.'],themen:['dloop','zielpanik','rueckenspannung']},
+
+  /* ---------- Sicherheit und Pflege ---------- */
+  spannschnur:{titel:'Spannschnur',intl:'Bow Stringer',gruppe:'pflege',konzept:true,zeigt:'sehnenschlaufe',syn:'Bogenspanner',
+    kurz:'Hilfsmittel zum sicheren Auf- und Abspannen von Recurve- und Langbögen.',
+    text:'Die Spannschnur hat an einem Ende eine Tasche oder Kappe, am anderen einen Sattel oder eine zweite Tasche. Sie wird über die Wurfarmenden gelegt, der Schütze tritt auf die Schnur und zieht den Griff nach oben, bis die obere Sehnenschlaufe in die Kerbe gleitet. Die Methoden „Step-through“ und „Push-pull“ ohne Hilfsmittel können Wurfarme verdrehen und sind verletzungsträchtig. Compoundbögen werden nur mit Bogenpresse entspannt.',
+    merkmale:['Schlaufen nach dem Spannen kontrollieren: beide sitzen mittig in den Kerben','Tips nicht verdrehen'],
+    coaching:['Spannen mit der Spannschnur gehört in die erste Trainingsstunde.','Nach dem Spannen den Bogen kurz vom Körper weg halten und Sehnensitz prüfen.'],themen:['sehne','sehnenschlaufe','lagerung','bogenpresse'],
+    videos:[['Bogensportwissen To Go: Die Spannschnur','https://www.youtube.com/watch?v=vsQWvDziCgM','de'],['Wie spanne und entspanne ich meinen Bogen? (Henry Bodnik’s Archery Basics)','https://www.youtube.com/watch?v=Grk2XecNuCw','de'],['Zusammenbauen und spannen eines Recurvebogens (ASC Göttingen)','https://www.youtube.com/watch?v=d4-WOUGaAqE','de'],['How to use a Bow Stringer','https://www.youtube.com/watch?v=VXOC3MsnMeo','en']]},
+  bogenpresse:{titel:'Bogenpresse',intl:'Bow Press',gruppe:'pflege',konzept:true,zeigt:'cams',
+    kurz:'Gerät, das die Compound-Wurfarme zusammendrückt, um Sehne oder Kabel zu wechseln.',
+    text:'Compoundbögen stehen auch entspannt unter hoher Vorspannung. Sehnen- und Kabelwechsel, Peep-Einbau oder Rollenarbeiten sind nur mit einer Bogenpresse sicher. Moderne Past-Parallel-Wurfarme brauchen eine passende Presse.',
+    merkmale:['Arbeit an Compounds ohne Presse ist lebensgefährlich','Wartung oft im Fachhandel'],coaching:['Einsteiger nie selbst ohne Anleitung an Compound-Kabeln arbeiten lassen.'],themen:['cams','kabel','spannschnur']},
+  leerschuss:{titel:'Leerschuss',intl:'Dry Fire',gruppe:'pflege',konzept:true,zeigt:'wurfarm_oben',syn:'Trockenschuss',
+    kurz:'Lösen ohne Pfeil: die gesamte Energie bleibt im Bogen.',
+    text:'Beim Leerschuss nimmt kein Pfeil Energie auf. Wurfarme, Sehne, Mittelteil und beim Compound Rollen und Kabel werden schlagartig belastet. Folgen reichen von gesprungener Sehne über Risse im Wurfarm bis zum vollständigen Bruch; Splitter können den Schützen verletzen. Zu leichte Pfeile wirken ähnlich.',
+    merkmale:['Bogen nach einem Leerschuss gründlich prüfen lassen','Meist Garantieausschluss'],
+    coaching:['Bögen nur mit eingenocktem Pfeil auf das Ziel ausziehen: diese Regel gilt ab der ersten Stunde.','Einsteigerbögen nie ohne Aufsicht weitergeben.'],themen:['pfeilgewicht','pfeilkontrolle']},
+  pfeilkontrolle:{titel:'Pfeilkontrolle',intl:'Arrow Inspection',gruppe:'pflege',konzept:true,zeigt:'pfeilschaft',
+    kurz:'Vor jedem Schuss Nocke, Schaft, Spitze und Befiederung prüfen.',
+    text:'Carbonschäfte werden auf Risse und Splitter geprüft, indem man sie leicht biegt und dabei verdreht (Knistern = aussortieren). Aluschäfte können sich verbiegen. Nocken müssen fest sitzen und dürfen nicht gerissen sein, denn eine gerissene Nocke kann einen Leerschuss verursachen. Spitzen müssen fest, Federn intakt sein.',
+    merkmale:['Gebrochene Carbonpfeile nie schießen','Ersatznocken und Kleber im Köcher'],
+    coaching:['Kontrolle beim Herausziehen der Pfeile zur Routine machen.'],themen:['pfeilnocke','pfeilschaft','leerschuss']},
+  platzregeln:{titel:'Platzregeln und Kommandos',intl:'Range Safety / Whistle Signals',gruppe:'pflege',konzept:true,zeigt:'pfeilspitze',syn:'Sicherheitsregeln, Pfeifsignale',
+    kurz:'Grundregeln für sicheres Schießen auf dem Platz und im Parcours.',
+    text:'Ausgezogen wird nur an der Schießlinie und nur in Richtung Ziel. Pfeile werden erst nach Kommando eingenockt und erst geholt, wenn alle fertig sind. Nach World-Archery-Regeln gilt: zwei Pfiffe = an die Schießlinie, ein Pfiff = Schießen beginnen, drei Pfiffe = Pfeile holen, fünf oder mehr Pfiffe = Schießen sofort einstellen. Beim Herausziehen steht niemand direkt hinter oder vor dem Pfeil, eine Hand stützt die Scheibe. Im 3D-Parcours gilt: nur von markierten Pflöcken schießen und auf Personen hinter dem Ziel achten.',
+    merkmale:['Abstand zum Ziel: Pfeile auf dem Boden vor der Scheibe zuerst aufheben','Kein Auszug mit angelegtem Pfeil über Kopfhöhe (Sky Drawing) auf Plätzen ohne Sicherheitsbereich'],
+    coaching:['Sicherheitsregeln am Anfang jeder Einheit wiederholen, auch bei erfahrenen Gruppen.'],themen:['leerschuss','pfeilkontrolle']},
+  sehnenpflege:{titel:'Sehnenpflege',intl:'String Care / Waxing',gruppe:'pflege',konzept:true,zeigt:'sehne',syn:'Sehnenwachs',
+    kurz:'Sehne regelmäßig wachsen und auf Verschleiß prüfen.',
+    text:'Sehnenwachs schützt die Fasern vor Austrocknung und Abrieb und hält die Stränge zusammen. Gewachst wird außerhalb der Wicklungen, danach mit den Fingern oder einem Lederstück einreiben, bis das Wachs warm wird. Ausgefranste Stränge, offene Wicklungen oder ein verrutschter Nockpunkt sind Gründe für eine neue Sehne.',
+    merkmale:['Je nach Nutzung etwa alle 2–4 Wochen','Wicklungen nicht wachsen, sonst verrutscht die Nocke'],
+    coaching:['Ersatzsehne mit gleicher Standhöhe und gleichem Nockpunkt vorbereitet halten.'],themen:['sehne','mittelwicklung','standhoehe']},
+  lagerung:{titel:'Lagerung und Transport',intl:'Storage and Transport',gruppe:'pflege',konzept:true,zeigt:'wurfarm_oben',syn:'Entspannen',
+    kurz:'Recurve- und Holzbögen nach dem Training entspannen, kühl und trocken lagern.',
+    text:'Holz- und Recurvebögen werden nach dem Schießen entspannt, damit die Wurfarme kein „Set“ (bleibende Verformung) bekommen. Hitze, etwa im Auto im Sommer, kann Leimfugen und Wurfarme schädigen. Gelagert wird waagerecht auf zwei Auflagen oder hängend, nicht auf einem Wurfarmende stehend. Zerlegbare Bögen werden in einer Tasche mit getrennten Fächern transportiert.',
+    merkmale:['Compounds bleiben gespannt','Holzbögen vor Feuchtigkeit schützen, Lack pflegen'],
+    coaching:['Leihbögen mit Zuggewicht und Datum der letzten Kontrolle beschriften.'],themen:['spannschnur','sehnenpflege']},
+
+};
+
+const SPEC_LABELS = {bauform:'Bauform',laenge:'Länge',zuggewicht:'Zuggewicht',standhoehe:'Standhöhe',material:'Material',pfeilauflage:'Pfeilauflage',zielen:'Zielen',loesen:'Lösen',kraftverlauf:'Kraftverlauf',zubehoer:'Zubehör',pfeile:'Typische Pfeile',geschwindigkeit:'Pfeilgeschwindigkeit',einsatz:'Einsatz'};
+
+const ARROW_PARTS = ['pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze','einschraubhuelse'];
+const WISSEN = Object.keys(PARTS).filter(k=>PARTS[k].konzept);
+
+const BOWS = {
+  'primitivbogen':{name:'Primitivbogen',kurzname:'Primitivbogen',zusatz:'Selfbow',modell:'selfbow',
+    kurz:'Aus einem einzigen Stück Holz: die Urform des Bogens.',
+    beschreibung:'Ein Primitivbogen (Selfbow) wird aus einem einzigen Holzstück gefertigt, traditionell nur mit Werkzeugen und Materialien, die schon in der Steinzeit verfügbar waren. Es gibt weder Shelf noch Fenster, der Pfeil liegt auf der Bogenhand.',
+    geschichte:'Die ältesten erhaltenen Bögen sind Selfbows: die Holmegaard-Bögen aus Dänemark (Ulme, rund 9.000 Jahre alt) und der Eibenbogen der Gletschermumie Ötzi (rund 5.300 Jahre).',
+    kenndaten:{bauform:{w:'Einteilig, aus einem Stück Holz',k:'einteilig'},laenge:{w:'ca. 150–185 cm, oft etwa körperhoch'},zuggewicht:{w:'25–50 lbs'},standhoehe:{w:'ca. 5,5–6,5 Zoll (14–17 cm)'},material:{w:'Vollholz: Eibe, Esche, Ulme, Robinie, Hasel, Osage',k:'holz'},pfeilauflage:{w:'Bogenhand',k:'hand'},zielen:{w:'Instinktiv',k:'ohne'},loesen:{w:'Finger, oft mit Lederhandschuh',k:'finger'},kraftverlauf:{w:'Stark ansteigend, „Stacking“ zum Vollauszug',k:'steigend'},zubehoer:{w:'Keines',k:'keins'},pfeile:{w:'Holzschaft, Naturfedern, oft schwer',k:'holz'},geschwindigkeit:{w:'ca. 140–170 fps (43–52 m/s)'},einsatz:{w:'Traditionelles Schießen, Experimentalarchäologie, Bogenbaukurse'}},
+    teileListe:['griff','wurfarm_oben','wurfarm_unten','tips','sehnenkerben','sehne','sehnenschlaufe','nockpunkt','pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze'],
+    teile:{griff:'Griffwicklung aus Leder, Rohhaut oder Schnur. Der Griffbereich ist schmaler und dicker als die Wurfarme und biegt kaum mit.',
+      wurfarm_oben:'Der Rücken folgt einem einzigen Jahresring; wird er verletzt, kann der Bogen brechen. Breite, flache Wurfarme verteilen die Belastung.',
+      wurfarm_unten:'Der Tiller wird beim Bau am Tillerbrett eingestellt.',tips:'Unverstärkte, schmal ausgearbeitete Holzenden.',sehnenkerben:'Direkt ins Holz geschnittene Seitenkerben.',
+      sehne:'Naturmaterial wie Leinen, Hanf, Rohhaut oder Tiersehne, alternativ Dacron. HMPE ist zu hart für unverstärkte Holzenden.',sehnenschlaufe:'Oft nur eine Schlaufe; das andere Ende wird mit einem Bogenmacherknoten (Timber Hitch) befestigt.',
+      nockpunkt:'Ein gebundener Faden oder gar keine Markierung.',pfeilschaft:'Holz- oder Schösslingsschaft (z. B. Hasel, Schneeball), über Hitze gerichtet.',pfeilnocke:'In den Schaft geschnittene Selbstnocke, oft mit Wicklung gegen Spalten.',
+      leitfeder:'Naturfeder, häufig von Gans oder Truthahn.',befiederung:'Mit Sehne oder Faden gebundene und geklebte Naturfedern.',pfeilspitze:'Bei Rekonstruktionen Stein (Feuerstein), Knochen oder Geweih, eingeschäftet und umwickelt.'},
+    fehlt:{mittelteil:'Kein eigenes Mittelteil: Der Griff ist Teil des durchgehenden Holzstabs.',pfeilauflage:'Kein Shelf: Der Pfeil liegt auf der Bogenhand.',pfeilfenster:'Kein Fenster: Der Pfeil muss außen um den Bogen herum.',wurfarmtasche:'Einteilig, keine Wurfarmtaschen.'},
+    coaching:['Schult die Grundtechnik ohne Hilfsmittel: Stand, Anker, Lösen.','Holzbögen nicht überziehen, ein zu langer Auszug führt zu Set oder Bruch.','Beim Schießen über die Hand schützt ein Handschuh die Bogenhand.'],
+    vertiefung:['Holzwahl: Splint- und Kernholz','Set (bleibende Verformung) und Pflege','Spine beim Schießen über die Hand']},
+
+  'langbogen':{name:'Langbogen',kurzname:'Langbogen',zusatz:'Englischer Langbogen',modell:'longbow',
+    kurz:'Lang, schmal und tief im Querschnitt, geschossen über die Hand.',
+    beschreibung:'Der englische Langbogen ist etwa so lang, wie der Schütze groß ist. Seine Wurfarme sind schmal und D-förmig im Querschnitt. Traditionell aus Eibe, nutzt er zugfestes Splintholz am Rücken und druckfestes Kernholz am Bauch. Geschossen wird über die Hand.',
+    geschichte:'Berühmt wurde der Langbogen im Hundertjährigen Krieg, etwa bei Crécy (1346) und Azincourt (1415). Die Bögen aus dem Wrack der Mary Rose (gesunken 1545) deuten auf Zuggewichte von teils weit über 100 lbs hin.',
+    kenndaten:{bauform:{w:'Modell einteilig; auch zwei- oder dreiteilig erhältlich',k:'einteilig'},laenge:{w:'66–72 Zoll (ca. 168–183 cm)'},zuggewicht:{w:'30–60 lbs, historisch über 100 lbs'},standhoehe:{w:'ca. 6–7 Zoll (15–18 cm)'},material:{w:'Eibe (Splint- und Kernholz) oder Holzlaminat',k:'holz'},pfeilauflage:{w:'Bogenhand, Pfeilplatte als Schutz',k:'hand'},zielen:{w:'Instinktiv',k:'ohne'},loesen:{w:'Finger mit Handschuh oder Tab',k:'finger'},kraftverlauf:{w:'Ansteigend, spürbares Stacking am Ende',k:'steigend'},zubehoer:{w:'Keines',k:'keins'},pfeile:{w:'Holzschaft, lange Naturfedern',k:'holz'},geschwindigkeit:{w:'ca. 150–180 fps (46–55 m/s)'},einsatz:{w:'Traditionelle Turniere, historisches Schießen, Feld und 3D'}},
+    teileListe:['griff','pfeilplatte','wurfarm_oben','wurfarm_unten','hornnocke','sehnenkerben','sehne','sehnenschlaufe','mittelwicklung','nockpunkt','pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze'],
+    teile:{griff:'Lederwicklung in der Bogenmitte, schmal und gerade.',pfeilplatte:'Einlage aus Perlmutt, Horn oder Knochen oberhalb des Griffs.',
+      wurfarm_oben:'D-Querschnitt: Bauch gerundet, Rücken flach. Hell: Splintholz am Rücken, dunkel: Kernholz am Bauch.',wurfarm_unten:'Gleich aufgebaut wie der obere Arm.',
+      hornnocke:'Kegelförmige Hornkappen auf beiden Enden.',sehnenkerben:'In die Hornnocken geschnitten.',sehne:'Historisch Leinen oder Hanf, heute meist Dacron.',nockpunkt:'Gebundener Faden-Nockpunkt.',
+      pfeilschaft:'Holzschaft, oft Zeder oder Esche, mit Cresting.',pfeilnocke:'Geschlitzte Klebenocke auf Konus oder eingesetzte Horn-Verstärkung.',befiederung:'Lange Naturfedern im Schild- oder Parabolschnitt.',pfeilspitze:'Feldspitze; historisch schwere Bodkin-Spitzen.'},
+    fehlt:{mittelteil:'Kein eigenes Mittelteil: Der Bogen ist ein durchgehender Stab.',pfeilauflage:'Kein Shelf: Der Pfeil liegt auf dem Zeigefinger.',pfeilfenster:'Kein Fenster: Der Pfeil muss außen um den Bogen herum.',tips:'Statt Tip-Verstärkungen sitzen Hornnocken auf den Enden.'},
+    coaching:['Langer, ruhiger Auszug; Langbögen zeigen unsauberes Lösen deutlich (Handschock).','Kanten (Neigen) des Bogens ist üblich und muss gleich bleiben.','Ohne Fenster ist der Pfeilspine besonders wichtig.'],
+    vertiefung:['Eibenholz: Splint- und Kernholz','Handschock und Lösetechnik','Kanten und Zielbild']},
+
+  'jagdrecurve':{name:'Traditioneller Recurve',kurzname:'Trad. Recurve',zusatz:'Takedown-Einsteigerbogen',modell:'tradRecurve',
+    kurz:'Holzbogen mit Wurfarmtaschen, aufgebaut wie typische dreiteilige Einsteiger-Takedowns. Auch als einteiliger Bogen verbreitet.',
+    beschreibung:'Der Aufbau orientiert sich an verbreiteten Einsteigerbögen mit Holzmittelteil: Zwei Wurfarme aus Holz-Glasfaser-Laminat werden auf der Zielseite in Wurfarmtaschen am Mittelteilende gesetzt, mit Passstift ausgerichtet und mit einer Rändelschraube festgezogen. Geschossen wird ohne Visier vom Shelf, Bushings für Button, Visier und Stabilisator sind oft vorbereitet.',
+    geschichte:'Recurve-Formen gibt es seit der Antike, etwa bei den Kompositbögen der Reitervölker. Die moderne Holz-Glas-Bauweise entstand in den 1950er-Jahren in den USA. Zerlegbare Holz-Recurves sind heute der Standard-Einstieg in Vereinen und im traditionellen Schießen.',
+    kenndaten:{bauform:{w:'Modell dreiteilig (Takedown) mit Wurfarmtaschen; auch einteilig erhältlich',k:'zerlegbar'},laenge:{w:'60–62 Zoll (ca. 152–157 cm)'},zuggewicht:{w:'20–50 lbs, Einsteiger meist 20–30 lbs'},standhoehe:{w:'ca. 7,25–8 Zoll (18–20 cm)'},material:{w:'Holzmittelteil, Wurfarme aus Holz-Glasfaser-Laminat',k:'laminat'},pfeilauflage:{w:'Shelf mit Fell oder Leder, alternativ Klebeauflage',k:'shelf'},zielen:{w:'Instinktiv, Gap- oder Point-of-Aim',k:'ohne'},loesen:{w:'Finger mit Handschuh oder Tab',k:'finger'},kraftverlauf:{w:'Ansteigend, gleichmäßiger als beim Langbogen',k:'steigend'},zubehoer:{w:'Minimal: Sehnendämpfer',k:'minimal'},pfeile:{w:'Holz oder Carbon, Naturfedern',k:'holz'},geschwindigkeit:{w:'ca. 160–190 fps (49–58 m/s)'},einsatz:{w:'Einstieg im Verein, Feld- und 3D-Parcours, traditionelle Turniere'}},
+    teileListe:['mittelteil','griff','pfeilauflage','pfeilanlage','pfeilfenster','wurfarmtasche','wurfarmschraube','passstift','wurfarm_oben','wurfarm_unten','tips','sehnenkerben','sehne','sehnenschlaufe','mittelwicklung','nockpunkt','sehnendaempfer','pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze'],
+    teile:{mittelteil:'Laminiertes Hartholz mit Zierstreifen, ca. 17–21 Zoll lang. Shelf und Fenster sind eingearbeitet.',
+      griff:'Holzgriff, meist mittelhoher Pistolengriff.',pfeilauflage:'Shelf mit Fell oder Teppich. Der Pfeil liegt direkt am Bogen, deshalb Naturfedern.',
+      pfeilanlage:'Leder- oder Fellstreifen an der Fensterseite.',pfeilfenster:'Bis knapp an die Mitte ausgeschnitten, Pfeilspine muss sorgfältig passen.',
+      wurfarmtasche:'Ausgefräste Auflagefläche am Mittelteilende mit seitlichen Wangen. Der Wurfarmfuß wird auf der Zielseite eingelegt, die Rändelschraube wird von der Zielseite durch den Wurfarm ins Mittelteil gedreht.',
+      wurfarmschraube:'Große Rändelschraube, von Hand ohne Werkzeug angezogen. Keine Zuggewichtsverstellung.',passstift:'Metallstift im Mittelteil, greift in die Bohrung des Wurfarmfußes.',
+      wurfarm_oben:'Holzkern mit Glasfaserbelag auf Rücken und Bauch; an der Kante sind die Schichten sichtbar.',wurfarm_unten:'Gleicher Aufbau, beschriftet mit Zuggewicht und Bogenlänge.',
+      tips:'Mit Phenol- oder Micarta-Verstärkung, daher auch für HMPE-Sehnen geeignet.',sehnenkerben:'Die Sehne läuft in einer Rille auf dem Bauch der Recurve-Enden.',
+      sehne:'Dacron oder HMPE, meist 14–18 Stränge, Endlos- oder geflämische Bauart.',nockpunkt:'Messing-Klemmring, meist ca. 1 cm über 90°, weil vom Shelf geschossen wird.',sehnendaempfer:'Wollpuschel ca. 25–30 cm von den Tips.',
+      pfeilschaft:'Holz- oder Carbonschaft. Für 25–30 lbs Einsteigerbögen sind Carbon-Spinewerte um 600–800 üblich (Tabelle beachten).',pfeilnocke:'Steck- oder Klebenocke.',befiederung:'Drei Naturfedern, 4–5 Zoll lang.',pfeilspitze:'Feldspitze, bei Holz aufgeklebt, bei Carbon eingeschraubt.'},
+    fehlt:{visierausleger:'Kein Visier, geschossen wird instinktiv.',langstab:'Keine Stabilisierung.',klicker:'Kein Klicker, Auszugskontrolle über Anker und Gefühl.',button:'Kein Button, stattdessen Pfeilanlage aus Leder oder Fell.',einschraubhuelse:'Bei Holzpfeilen keine Einschraubhülse; die Spitze wird auf einen Konus geklebt.'},
+    coaching:['Standardbogen für die Grundausbildung: leicht, verzeihend, später erweiterbar.','Schwerpunkte: Stand, Bogenschulter, Anker und sauberes Lösen.','Wurfarme mit steigendem Können gegen stärkere tauschen, Mittelteil bleibt.'],
+    vertiefung:['Aufbau und Bespannen eines Takedown-Bogens','Pfeilauswahl nach Spinetabelle','Instinktiv oder Gap-Shooting']},
+
+  'olympischer-recurve':{name:'Olympischer Recurve',kurzname:'Olymp. Recurve',zusatz:'Sportrecurve mit ILF',modell:'olympic',
+    kurz:'Sportbogen mit ILF-Wurfarmtaschen, Visier, Klicker, Button und Stabilisierung.',
+    beschreibung:'Der olympische Recurve ist der einzige Bogen bei Olympischen Spielen. Das Mittelteil aus Aluminium oder Carbon hat ILF-Wurfarmtaschen, in die die Wurfarme auf der Zielseite einrasten. Zubehör: Visier, Klicker, Button, Stabilisierung und Fingerschlinge. Gelöst wird mit den Fingern, meist mit Tab.',
+    geschichte:'Bogenschießen ist seit 1972 durchgehend olympisch. ILF-System und Carbon-Wurfarme prägen die Entwicklung seit den 1990er-Jahren. Olympische Entfernung: 70 m auf eine 122-cm-Auflage.',
+    kenndaten:{bauform:{w:'Dreiteilig mit ILF-Wurfarmtaschen',k:'zerlegbar'},laenge:{w:'66–72 Zoll (ca. 168–183 cm)'},zuggewicht:{w:'Spitzensport ca. 38–52 lbs am Finger'},standhoehe:{w:'ca. 8,5–9,5 Zoll (21–24 cm)'},material:{w:'Aluminium- oder Carbonmittelteil, Carbonwurfarme mit Holz- oder Schaumkern',k:'metallcarbon'},pfeilauflage:{w:'Klebe- oder Magnetauflage mit Button',k:'auflage'},zielen:{w:'Visier mit Korn oder Ring',k:'visier'},loesen:{w:'Finger mit Tab, Klicker als Signal',k:'finger'},kraftverlauf:{w:'Ansteigend bis zum Vollauszug, kein Let-off',k:'steigend'},zubehoer:{w:'Visier, Klicker, Button, Stabilisierung, Fingerschlinge',k:'voll'},pfeile:{w:'Carbon oder Alu-Carbon, Spin Wings',k:'carbon'},geschwindigkeit:{w:'ca. 190–220 fps (58–67 m/s)'},einsatz:{w:'Olympische Spiele, WA-Turniere (70 m), Halle (18 m)'}},
+    teileListe:['mittelteil','griff','pfeilauflage','button','pfeilfenster','klicker','visierausleger','visierschiene','visierkorn','langstab','verlaengerung','vbar','seitenstab','daempfer','gewichte','fingerschlinge','wurfarmtasche','wurfarmschraube','wurfarm_oben','wurfarm_unten','tips','sehnenkerben','sehne','sehnenschlaufe','mittelwicklung','nockpunkt','pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze','einschraubhuelse'],
+    teile:{mittelteil:'Gefrästes Aluminium oder Carbon, meist 25 Zoll, mit Bushings für alle Anbauten.',griff:'Austauschbare Griffschale aus Holz oder Kunststoff.',
+      pfeilauflage:'Klebe- oder Magnetauflage mit dünnem Arm.',pfeilfenster:'Weit über die Mitte ausgeschnitten; Center-Shot über den Button.',
+      wurfarmtasche:'ILF-Tasche: Wurfarmfuß mit Schwalbenschwanz rastet auf der Zielseite auf die Tillerschraube und wird von einer Federklinke gehalten.',
+      wurfarmschraube:'Tillerschraube mit Madenschraube zur Sicherung; verstellt Zuggewicht und Tiller.',
+      wurfarm_oben:'Carbonbelag mit Holz- oder Schaumkern; in 2-lbs-Schritten erhältlich.',wurfarm_unten:'Werkzeuglos wechselbar.',tips:'Leichte, verstärkte Tips.',sehne:'HMPE, 14–20 Stränge.',nockpunkt:'Zwei gebundene Nockpunkte ober- und unterhalb der Nocke.',
+      pfeilschaft:'Carbon oder Alu-Carbon mit kleinem Durchmesser, Spine z. B. 500–800.',pfeilnocke:'Pin-Nocke oder Einschubnocke.',leitfeder:'Andersfarbiger Spin Wing.',befiederung:'Spin Wings oder kurze Vanes.',pfeilspitze:'Eingeklebte Scheibenspitze (Bullet Point), 80–120 gr.',einschraubhuelse:'Bei vielen Sportpfeilen ist die Spitze direkt eingeklebt; Einschraubsysteme mit Hülse sind ebenfalls verbreitet.',
+      visierausleger:'Visierhalterung am Mittelteil, Ausleger aus Carbon.',visierschiene:'Höhenschiene mit Skala und Visierblock.',visierkorn:'Tunnel mit Ring oder Fiber-Pin.',
+      langstab:'Langstab ca. 28–30 Zoll aus Carbon.',verlaengerung:'Extender zwischen Mittelteil und V-Bar.',vbar:'V-Bar mit zwei schräg nach hinten zeigenden Seitenstäben.',seitenstab:'Zwei Seitenstäbe, ca. 12 Zoll.',daempfer:'Gummidämpfer zwischen Mittelteil und Verlängerung.',gewichte:'Gewichtsscheiben an Langstab und Seitenstäben.',fingerschlinge:'Fingerschlinge zwischen Daumen und Zeigefinger.'},
+    fehlt:{sehnendaempfer:'Selten montiert, Schwingungen nimmt die Stabilisierung auf.',pfeilanlage:'Ersetzt durch den Button.',passstift:'Beim ILF-System führt die Tasche den Wurfarm, kein Passstift.'},
+    coaching:['Technikablauf: Stand, Vorspannung, Auszug in den Rücken, Klicker, Lösen, Nachhalten.','Klicker und Visier machen Fehler sichtbar.','Zubehör schrittweise einführen: Grundbogen, Visier, Klicker, Stabilisierung.'],
+    vertiefung:['Tuning: Tiller, Nockpunkt, Button, Bare-Shaft','Klickertechnik und Rückenspannung','Stabilisierung abstimmen']},
+
+  'compound':{name:'Compoundbogen',kurzname:'Compound',zusatz:'Rollenbogen',modell:'compound',
+    kurz:'Rollen und Kabel senken das Haltegewicht: das präziseste Bogensystem.',
+    beschreibung:'Beim Compoundbogen sitzen an den Enden der kurzen, steifen Wurfarme exzentrische Rollen. Über Kabel umgelenkt, sinkt das Zuggewicht im Vollauszug um 65–90 % (Let-off). Mit Peep, Scope und mechanischem Release ist der Compound das präziseste Bogensystem.',
+    geschichte:'Holless Wilbur Allen meldete den Compoundbogen 1966 zum Patent an, erteilt 1969. Heute fester Bestandteil von World-Archery-Turnieren, Feld- und 3D-Wettbewerben und der Paralympics.',
+    kenndaten:{bauform:{w:'Mittelteil mit fest montierten Wurfarmen und Rollen',k:'compound'},laenge:{w:'Achsabstand ca. 30–40 Zoll (76–102 cm)'},zuggewicht:{w:'40–70 lbs Spitze, im Anschlag nur ein Bruchteil'},standhoehe:{w:'ca. 6–7 Zoll (15–18 cm)'},material:{w:'Aluminiummittelteil, Wurfarme aus Glasfaserverbund',k:'metallcarbon'},pfeilauflage:{w:'Drop-away- oder Launcher-Auflage',k:'mechanisch'},zielen:{w:'Peep und Scope mit Linse und Libelle',k:'visier'},loesen:{w:'Mechanisches Release',k:'release'},kraftverlauf:{w:'Steiler Anstieg, dann Let-off und feste Wand',k:'letoff'},zubehoer:{w:'Scope, Peep, Release, D-Loop, Stabilisierung',k:'voll'},pfeile:{w:'Carbon, kurze Vanes',k:'carbon'},geschwindigkeit:{w:'ca. 280–350 fps nach IBO (85–107 m/s)'},einsatz:{w:'WA-Compound (50 m), Feld, 3D, Para-Sport, Jagd im Ausland'}},
+    teileListe:['mittelteil','griff','pfeilauflage','pfeilfenster','scope','linse','libelle','visierpunkt','visierausleger','visierschiene','langstab','seitenstab','daempfer','gewichte','wurfarmtasche','wurfarmschraube','wurfarm_oben','wurfarm_unten','cams','modul','achse','kabel','kabelfuehrung','kabelgleiter','sehne','mittelwicklung','dloop','peep','pfeilschaft','pfeilnocke','leitfeder','befiederung','pfeilspitze','einschraubhuelse'],
+    teile:{mittelteil:'Gefrästes Aluminium mit großen Aussparungen, sehr steif.',griff:'Schmaler, flacher Griff gegen Verdrehen.',
+      pfeilauflage:'Drop-away-Auflage: klappt beim Schuss über eine Schnur zum Kabel weg.',pfeilfenster:'Weit über die Mitte ausgeschnitten.',
+      wurfarmtasche:'Schwenkbare Wurfarmtaschen am Mittelteilende halten die Split-Limbs.',wurfarmschraube:'Stellt das Zuggewicht ein, Inbus von der Rückseite des Mittelteils.',
+      wurfarm_oben:'Kurze, steife Split-Limbs, fast waagerecht (Past-Parallel).',wurfarm_unten:'Spiegelbildlich, über die Kabel synchronisiert.',
+      cams:'Zwei Rollen mit Sehnen- und Kabelspur.',modul:'Farbig abgesetztes Modul an der Rolle.',achse:'Stahlachse mit Sicherungsringen.',
+      sehne:'HMPE-Gemisch, Peep und D-Loop eingebunden.',kabel:'Zwei Spannkabel über die Kabelführung.',kabelfuehrung:'Carbonstab oberhalb des Griffs.',kabelgleiter:'Kunststoffgleiter auf dem Stab.',
+      mittelwicklung:'Unter der D-Loop.',dloop:'Orangefarbene Schlaufe mit Knoten über und unter der Nocke.',peep:'Auf Augenhöhe im Vollauszug eingebunden.',
+      scope:'Scope mit Linse, Libelle und Punkt.',visierausleger:'Ausleger mit Visierhalterung.',visierschiene:'Höhenschiene mit Visierblock.',
+      langstab:'Frontstabilisator.',seitenstab:'Einzelner Seitenstab (Back Bar) nach hinten rechts.',daempfer:'Gummidämpfer am Frontstab.',gewichte:'Gewichte am Front- und Seitenstab.',
+      pfeilschaft:'Leichte Carbonpfeile, oft mit großem Durchmesser für die Halle.',pfeilnocke:'Steck- oder Pin-Nocke.',leitfeder:'Je nach Auflage oben oder seitlich.',befiederung:'Kurze, steife Kunststoff-Vanes.',pfeilspitze:'Einschraubspitze, 80–120 gr.',einschraubhuelse:'Alu-Insert im Schaft.'},
+    fehlt:{tips:'Statt Tips sitzen Rollen auf Achsen.',sehnenkerben:'Die Sehne läuft in den Spuren der Rollen.',nockpunkt:'Ersetzt durch die D-Loop.',sehnenschlaufe:'Sehnenenden sitzen auf Stiften der Rollen.',passstift:'Wurfarme fest in den Taschen.'},
+    coaching:['Auszugslänge und Haltung sind fest vorgegeben, der Bogen muss exakt passen.','Release-Technik: Der Schuss soll überraschend brechen.','Zielpanik (Target Panic) ist häufig; Blank-Bale-Training hilft.'],
+    vertiefung:['Let-off und Kraftzugkurve','Release-Typen','Peep- und Scope-Einstellung','Rollen-Timing und Tuning']}
+};
+const BAUARTEN = {
+  'primitivbogen':{
+    bauarten:[
+      ['Flachbogen (Flatbow)','Breite, flache Wurfarme mit rechteckigem Querschnitt, wie bei den Holmegaard-Bögen. Verteilt die Spannung auf mehr Holz und verzeiht weichere Hölzer wie Ulme, Esche oder Hasel.'],
+      ['Selfbow-Langbogen','Schmal und tief im Querschnitt, meist aus Eibe. Setzt hochwertiges, astfreies Holz voraus.'],
+      ['Belegter Bogen (Backed Bow)','Der Rücken wird mit Rohhaut, Tiersehne, Leinen, Bambus oder Hickory belegt. Das schützt den Rücken vor Rissen und erlaubt auch schwierigere Hölzer.'],
+      ['Gespleißter Bogen (Spliced Bow)','Zwei Wurfarmstücke werden im Griff mit einem Keil- oder W-Spleiß verleimt. So lassen sich kürzere Rohlinge oder zwei Hälften aus einem Stamm verwenden.'],
+      ['Abgrenzung','Kompositbögen aus Horn, Holz und Sehne (z. B. Reiterbögen) sind historisch, zählen in vielen Wettkampfordnungen aber nicht zum Primitivbogen, sondern zu eigenen Klassen.']],
+    teilung:'',
+    klassen:'Primitivbogenklassen gibt es vor allem im 3D- und Feldbogensport traditioneller Verbände. Typische Vorgaben: nur Naturmaterialien, kein Shelf-Ausschnitt über die Mitte, Holzpfeile mit Naturfedern. Die genauen Regeln stehen in der Sportordnung des jeweiligen Verbands.',
+    videos:[]},
+  'langbogen':{
+    bauarten:[
+      ['Englischer Langbogen (English Longbow, ELB)','D-förmiger, tiefer Querschnitt, kein Shelf und kein Fenster, Hornnocken. Aus Eibe oder laminiert (z. B. Bambus, Hickory, Esche). Geschossen wird über die Hand.'],
+      ['Amerikanischer Langbogen (American Longbow / Flatbow)','Flacherer, breiterer Querschnitt, Griff oft mit kleinem Shelf, häufig mit Glasfaserbelag. Gerader oder leicht deflexer Griffbereich.'],
+      ['Hybrid-Langbogen (Reflex-Deflex)','Deflexer Griffbereich mit reflexen Wurfarmen. Schneller und ruhiger als der gerade Langbogen; vom Aufbau Übergang zum Recurve.']],
+    teilung:'Langbögen gibt es einteilig (klassisch, ein durchgehender Stab wie im Modell), zweiteilig mit Steckverbindung im Griff (Takedown-Langbogen, z. B. mit Metallhülse) und dreiteilig mit eigenem Mittelteil und angeschraubten Wurfarmen. Für Dreiteiler gibt es auch Langbogen-Wurfarme für ILF-Mittelteile.',
+    klassen:'Viele Verbände unterscheiden zwischen Englischem Langbogen (strenge Vorgaben zu Querschnitt, Material und Pfeilen) und Langbogen allgemein. World Archery führt im 3D-Bogensport eine eigene Langbogenklasse. Details regelt die jeweilige Sportordnung.',
+    videos:[['How to Bare Shaft Tune a Recurve or Longbow','https://www.youtube.com/watch?v=8k7ryr0pJrE','en']]},
+  'jagdrecurve':{
+    bauarten:[
+      ['Einteiliger Recurve (One-Piece)','Mittelteil und Wurfarme sind fest miteinander verleimt. Klassisch für Jagd und 3D, leicht und leise, aber nicht zerlegbar und nicht im Zuggewicht änderbar.'],
+      ['Takedown mit angeschraubten Wurfarmen (Bolt-on)','Wie im Modell: Holzmittelteil mit Wurfarmtaschen auf der Zielseite, Passstift und Rändelschraube. Verbreitet bei Einsteigerbögen, die Wurfarme lassen sich gegen stärkere tauschen.'],
+      ['ILF-Trad-Mittelteil','Holz- oder Metallmittelteil mit ILF-Taschen. Wurfarme verschiedener Hersteller passen, Tiller und Zuggewicht sind über Tillerschrauben einstellbar. Häufige Basis für Blankbögen.'],
+      ['Reiterbogen und asiatische Recurves','Kurze, stark gekrümmte Bögen (z. B. nach ungarischem, türkischem oder koreanischem Vorbild), oft ohne Shelf, geschossen über die Hand, teils mit Daumentechnik.']],
+    teilung:'Traditionelle Recurves gibt es einteilig (One-Piece) und mehrteilig: zweiteilig mit geteiltem Mittelteil, vor allem aber dreiteilig (Takedown) mit Mittelteil und zwei Wurfarmen. Das Modell zeigt den dreiteiligen Einsteiger-Takedown.',
+    klassen:'In vielen traditionellen Klassen (Instinktivbogen, Jagdbogen, Bowhunter Recurve) sind Visier, Stabilisatoren und String Walking nicht erlaubt; geschossen wird mit festem Anker. Im Blankbogen (Barebow) dagegen sind Gewichte am Mittelteil und String Walking zulässig. Welche Pfeile, Auflagen und Anbauten erlaubt sind, regelt die Sportordnung des Verbands.',
+    videos:[['Zusammenbauen und spannen eines Recurvebogens (ASC Göttingen)','https://www.youtube.com/watch?v=d4-WOUGaAqE','de'],['Recurve Bogen richtig spannen und Standhöhe','https://www.youtube.com/watch?v=P-yRw1AAI-M','de'],['Recurve Basics: How to assemble a recurve bow','https://www.youtube.com/watch?v=50vs0-TpG-A','en']]},
+  'olympischer-recurve':{
+    bauarten:[
+      ['ILF-System (International Limb Fitting)','Branchenstandard: Wurfarme und Mittelteile verschiedener Hersteller sind kombinierbar. Der Wurfarmfuß rastet auf der Zielseite auf die Tillerschraube.'],
+      ['Formula-System','Eigenes Wurfarmsystem eines Herstellers für kürzere Wurfarme und längere Mittelteile, nicht mit ILF kompatibel.'],
+      ['Mittelteile','Meist 25 Zoll, für kleine Schützen 23 Zoll, für große 27 Zoll. Material: CNC-gefrästes Aluminium, Carbon oder bei Einsteigern Holz, Kunststoff oder Gussaluminium.'],
+      ['Bogenlänge','Mittelteil plus Wurfarmlänge: Mit 25-Zoll-Mittelteil ergeben kurze, mittlere und lange Wurfarme 66, 68 oder 70 Zoll. Ein 23-Zoll-Mittelteil verkürzt um 2 Zoll, ein 27-Zoll-Mittelteil verlängert um 2 Zoll.'],
+      ['Blankbogen (Barebow)','Gleiches ILF-Prinzip, aber ohne Visier, Klicker und Stabilisatoren; Gewichte direkt am Mittelteil. Geschossen mit String Walking oder Face Walking. Der Bogen muss ungespannt durch einen Ring von 12,2 cm Innendurchmesser passen (WA-Regel).']],
+    teilung:'',
+    klassen:'World Archery: Recurve (olympisch, 70 m auf 122-cm-Auflage, in der Halle 18 m auf 40 cm) und Barebow. In Deutschland regelt die Sportordnung des DSB (und anderer Verbände) die Klassen, Altersklassen und Entfernungen.',
+    videos:[['How to setup and tune an Olympic Recurve bow, Part 1','https://www.youtube.com/watch?v=N7ZqpIcmiEg','en']]},
+  'compound':{
+    bauarten:[
+      ['Single Cam (Einrollensystem)','Unten eine exzentrische Rolle, oben eine runde Umlenkrolle (Idler). Einfach und leise, kein Timing zwischen zwei Rollen notwendig.'],
+      ['Dual Cam / Twin Cam','Zwei gleiche exzentrische Rollen. Schnell und gleichmäßig, die Rollen müssen aber synchron laufen (Timing).'],
+      ['Hybrid Cam','Zwei unterschiedlich geformte Rollen, über ein Steuerkabel (Control Cable) gekoppelt. Verbindet Laufruhe mit Leistung.'],
+      ['Binary Cam','Die beiden Rollen sind über die Kabel direkt miteinander verbunden und synchronisieren sich selbst.'],
+      ['Jagd- und Turniercompound','Jagdbögen: kurzer Achsabstand (ca. 28–33 Zoll), leicht und schnell. Turnierbögen: ca. 37–40 Zoll, höhere Standhöhe, ruhiger in der Hand.'],
+      ['Wurfarme','Geteilte Wurfarme (Split Limbs) oder durchgehende (Solid Limbs); heute meist Past-Parallel-Geometrie, bei der sich die Wurfarme im Vollauszug über die Waagerechte hinaus bewegen und Rückstoß ausgleichen.']],
+    teilung:'',
+    klassen:'World Archery: Compound auf 50 m (80-cm-Auflage, verkleinerte Zehn), in der Halle 18 m. Im Feld- und 3D-Bogensport gibt es zusätzlich Compound-Klassen ohne Visier oder mit Einschränkungen (z. B. Compound Blank), je nach Verband.',
+    videos:[['Archery Basics: Understanding the Compound Bow','https://www.youtube.com/watch?v=pe-Du1vRnjY','en'],['How a Compound Bow Works Explained','https://www.youtube.com/watch?v=7NDVb3fr-y0','en']]}
+};
+Object.keys(BAUARTEN).forEach(id=>Object.assign(BOWS[id],BAUARTEN[id]));
+const BOW_ORDER = ['primitivbogen','langbogen','jagdrecurve','olympischer-recurve','compound'];
+
+/* =====================================================================
+   3D – prozedurale, möglichst realistische Modelle (1 Einheit = 1 m)
+   x: + zum Schützen (Bauch), − zum Ziel (Rücken) · y: oben · z: + linke Seite (Pfeilseite, Rechtshänder)
+   ===================================================================== */
+const V = (x,y,z=0)=>new THREE.Vector3(x,y,z);
+const smooth = (a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const lerp = (a,b,t)=>a+(b-a)*t;
+const bump = (y,c,s)=>Math.exp(-(((y-c)/s)**2));
+
+/* ---------- Prozedurale Texturen ---------- */
+function cnv(w,h){const c=document.createElement('canvas'); c.width=w; c.height=h; return [c,c.getContext('2d')];}
+function rng(seed){return ()=>{seed=(seed*16807)%2147483647; return (seed-1)/2147483646;};}
+function mkTex(c,rep=[1,1]){const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; return t;}
+function grainLines(x,W,H,col,r,n,amp,al=[0.05,0.24],wd=[0.5,2.4]){
+  x.strokeStyle=col;
+  for(let i=0;i<n;i++){const px=r()*W,a=r()*amp,ph=r()*6.28,f=40+r()*90;
+    x.globalAlpha=al[0]+r()*(al[1]-al[0]); x.lineWidth=wd[0]+r()*(wd[1]-wd[0]); x.beginPath();
+    for(let y=0;y<=H;y+=8){const xx=px+Math.sin(y/f+ph)*a+Math.sin(y/(f*3.7)+ph*2)*a*0.6; y?x.lineTo(xx,y):x.moveTo(xx,y);} x.stroke();}
+  x.globalAlpha=1;
+}
+function pores(x,W,H,col,r,n){x.fillStyle=col; for(let i=0;i<n;i++){x.globalAlpha=0.07+r()*0.18; x.fillRect(r()*W,r()*H,1+r()*1.2,2+r()*7);} x.globalAlpha=1;}
+function knot(x,cx,cy,rx,ry,col){for(let k=7;k>=1;k--){x.globalAlpha=0.1+0.1*(7-k)/7; x.strokeStyle=col; x.lineWidth=1.6; x.beginPath(); x.ellipse(cx,cy,rx*k/7,ry*k/7,0,0,Math.PI*2); x.stroke();} x.globalAlpha=0.7; x.fillStyle=col; x.beginPath(); x.ellipse(cx,cy,rx*0.22,ry*0.22,0,0,Math.PI*2); x.fill(); x.globalAlpha=1;}
+function woodCanvas(base,dark,light,seed,o={}){
+  const W=512,H=1024,[c,x]=cnv(W,H),r=rng(seed);
+  x.fillStyle=base; x.fillRect(0,0,W,H);
+  for(let i=0;i<18;i++){x.globalAlpha=0.05+r()*0.1; x.fillStyle=r()<0.5?dark:light; x.fillRect(r()*W,0,10+r()*70,H);} x.globalAlpha=1;
+  grainLines(x,W,H,dark,r,o.lines||170,o.amp||5);
+  grainLines(x,W,H,light,r,60,o.amp||5,[0.04,0.12],[1,3]);
+  pores(x,W,H,dark,r,o.pores||2600);
+  (o.knots||[]).forEach(k=>knot(x,k[0]*W,k[1]*H,k[2],k[3],dark));
+  return c;
+}
+function laminateCanvas(stops,dark,seed){
+  const W=512,H=1024,[c,x]=cnv(W,H),r=rng(seed);
+  stops.forEach(s=>{x.fillStyle=s[2]; x.fillRect(Math.floor(s[0]*W),0,Math.ceil((s[1]-s[0])*W)+1,H);});
+  grainLines(x,W,H,dark,r,230,3,[0.04,0.2]);
+  pores(x,W,H,dark,r,3200); return c;
+}
+function yewCanvas(){
+  const W=512,H=1024,[c,x]=cnv(W,H),r=rng(31);
+  const g=x.createLinearGradient(0,0,W,0);
+  [[0,'#9c4a22'],[0.27,'#a9562a'],[0.3,'#d9b77a'],[0.33,'#ead3a0'],[0.67,'#ead3a0'],[0.7,'#d9b77a'],[0.73,'#a9562a'],[1,'#9c4a22']].forEach(s=>g.addColorStop(s[0],s[1]));
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  grainLines(x,W,H,'#5a250e',r,160,3);
+  pores(x,W,H,'#4a1d08',r,1800);
+  [[0.08,0.22],[0.9,0.48],[0.12,0.71],[0.85,0.86],[0.05,0.93]].forEach(k=>knot(x,k[0]*W,k[1]*H,5,9,'#3a1505'));
+  return c;
+}
+function carbonCanvas(a='#14161a',b='#3b4048'){
+  const [c,x]=cnv(128,128),s=16;
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+    const hor=((i+j)%4)<2, g=hor?x.createLinearGradient(0,j*s,0,j*s+s):x.createLinearGradient(i*s,0,i*s+s,0);
+    g.addColorStop(0,a); g.addColorStop(0.5,b); g.addColorStop(1,a); x.fillStyle=g; x.fillRect(i*s,j*s,s,s);}
+  return c;
+}
+function leatherCanvas(base,stitch){
+  const [c,x]=cnv(256,256),r=rng(5); x.fillStyle=base; x.fillRect(0,0,256,256);
+  for(let i=0;i<5000;i++){x.globalAlpha=0.1+r()*0.15; x.fillStyle=r()<0.5?'#000':'#fff'; x.fillRect(r()*256,r()*256,1.5,1.5);}
+  x.globalAlpha=0.9; if(stitch){x.fillStyle=stitch; for(let y=4;y<256;y+=16) x.fillRect(124,y,8,9); x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(116,0,2,256); x.fillRect(138,0,2,256);}
+  x.globalAlpha=1; return c;
+}
+function stripeCanvas(c1,c2,diag=true){
+  const [c,x]=cnv(64,64); x.fillStyle=c1; x.fillRect(0,0,64,64); x.fillStyle=c2;
+  for(let k=-64;k<128;k+=16){x.beginPath(); if(diag){x.moveTo(k,0);x.lineTo(k+8,0);x.lineTo(k+8+24,64);x.lineTo(k+24,64);} else {x.rect(0,k,64,6);} x.fill();}
+  return c;
+}
+function servingCanvas(col){const [c,x]=cnv(32,32); x.fillStyle=col; x.fillRect(0,0,32,32); x.fillStyle='rgba(255,255,255,.16)'; x.fillRect(0,4,32,6); x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(0,0,32,2); x.fillRect(0,16,32,2); x.fillStyle='rgba(255,255,255,.16)'; x.fillRect(0,20,32,6); return c;}
+function furCanvas(){const [c,x]=cnv(128,128),r=rng(9); x.fillStyle='#5e4a37'; x.fillRect(0,0,128,128); for(let i=0;i<2500;i++){x.strokeStyle=r()<0.5?'#2c2017':'#9a8268'; x.globalAlpha=0.4; x.beginPath(); const a=r()*128,b=r()*128; x.moveTo(a,b); x.lineTo(a+r()*4-2,b+4+r()*5); x.stroke();} return c;}
+function shaftCanvas(base,dark,crest){
+  const W=64,H=1024,[c,x]=cnv(W,H),r=rng(17); x.fillStyle=base; x.fillRect(0,0,W,H);
+  if(dark) grainLines(x,W,H,dark,r,22,1.5,[0.05,0.2],[0.5,1.5]);
+  // Nockende = Canvas unten; Cresting knapp vor der Befiederung
+  (crest||[]).forEach(b=>{x.fillStyle=b[2]; x.fillRect(0,H*(1-b[1]),W,H*(b[1]-b[0]));});
+  return c;
+}
+
+function P(o){return new THREE.MeshPhysicalMaterial(Object.assign({side:THREE.DoubleSide,roughness:0.6,metalness:0,envMapIntensity:0.8},o));}
+const M = {
+  riserTrad: P({map:mkTex(laminateCanvas([[0,0.35,'#6a2914'],[0.35,0.38,'#e3cfa6'],[0.38,0.41,'#1e1410'],[0.41,0.59,'#7a3a1e'],[0.59,0.62,'#1e1410'],[0.62,0.65,'#e3cfa6'],[0.65,1,'#6a2914']],'#250c04',3)),roughness:0.38,clearcoat:0.8,clearcoatRoughness:0.18}),
+  veneer:  P({map:mkTex(woodCanvas('#7d4f2b','#3a200e','#a87444',21)),roughness:0.32,clearcoat:1,clearcoatRoughness:0.1}),
+  ahorn:   P({map:mkTex(woodCanvas('#dbc497','#a8885a','#efe0bf',23,{lines:90})),roughness:0.4,clearcoat:0.7}),
+  glasSchwarz:P({color:'#121212',roughness:0.25,clearcoat:1}),
+  holzNatur:P({map:mkTex(woodCanvas('#9c6a36','#5a3818','#c08a52',13,{knots:[[0.2,0.12,10,22],[0.7,0.35,8,18],[0.4,0.62,12,26],[0.8,0.88,9,20]]})),roughness:0.62,clearcoat:0.25}),
+  eibe:    P({map:mkTex(yewCanvas()),roughness:0.4,clearcoat:0.5,clearcoatRoughness:0.25}),
+  griffHolz:P({map:mkTex(woodCanvas('#5a3a22','#24140a','#7a5534',41)),roughness:0.45,clearcoat:0.6}),
+  holzKern:P({map:mkTex(woodCanvas('#3b2c22','#1a120c','#4d3a2c',45)),roughness:0.5}),
+  leder:   P({map:mkTex(leatherCanvas('#4b2f1e')),roughness:0.85}),
+  lederGriff:P({map:mkTex(leatherCanvas('#3d2617','#c9b38a'),[1,3]),roughness:0.8}),
+  wickel:  P({map:mkTex(stripeCanvas('#c7a774','#8a6a3e',false),[1,26]),roughness:0.9}),
+  fell:    P({map:mkTex(furCanvas(),[2,2]),roughness:1}),
+  phenol:  P({color:'#151515',roughness:0.22,clearcoat:1}),
+  horn:    P({color:'#2a1d14',roughness:0.25,clearcoat:1,sheen:0.4,sheenColor:new THREE.Color('#6b4a2e')}),
+  perlmutt:P({color:'#efece2',roughness:0.15,metalness:0.1,iridescence:1,iridescenceIOR:1.5,clearcoat:1}),
+  kerbe:   P({color:'#070707',roughness:0.7}),
+  tipWeiss:P({color:'#e8e9e4',roughness:0.25,clearcoat:1}),
+  sehne:   P({map:mkTex(stripeCanvas('#f1ead8','#c9bfa6')),roughness:0.55}),
+  sehneNatur:P({map:mkTex(stripeCanvas('#b39563','#87683c')),roughness:0.85}),
+  sehneDunkel:P({map:mkTex(stripeCanvas('#2b3644','#56677c')),roughness:0.5}),
+  kabel:   P({map:mkTex(stripeCanvas('#1c2026','#3e4652')),roughness:0.5}),
+  wicklung:P({map:mkTex(servingCanvas('#1b1d20')),roughness:0.45}),
+  messing: P({color:'#cfa640',roughness:0.25,metalness:1}),
+  stahl:   P({color:'#b5bcc1',roughness:0.25,metalness:1}),
+  aluBlau: P({color:'#1f5f93',roughness:0.3,metalness:1,clearcoat:0.5,clearcoatRoughness:0.2}),
+  aluSchwarz:P({color:'#24272b',roughness:0.48,metalness:0.85}),
+  aluSilber:P({color:'#c9ced3',roughness:0.3,metalness:1}),
+  carbonWeave:P({map:mkTex(carbonCanvas(),[2,46]),roughness:0.3,metalness:0.2,clearcoat:1,clearcoatRoughness:0.08}),
+  carbonRohr:P({map:mkTex(carbonCanvas(),[2,30]),roughness:0.3,metalness:0.2,clearcoat:1,clearcoatRoughness:0.08}),
+  limbSchwarz:P({color:'#101214',roughness:0.25,clearcoat:1,clearcoatRoughness:0.06}),
+  kunststoff:P({color:'#26292d',roughness:0.7}),
+  gummi:   P({color:'#141414',roughness:0.95}),
+  cam:     P({color:'#3c4249',roughness:0.28,metalness:1}),
+  camAkzent:P({color:'#b23a2c',roughness:0.3,metalness:1}),
+  dloop:   P({color:'#e2661c',roughness:0.6}),
+  linse:   P({color:'#a8d6ff',roughness:0.02,transparent:true,opacity:0.28,transmission:0.0}),
+  pin:     P({color:'#41e08f',emissive:'#1f8a54',roughness:0.3}),
+  libelle: P({color:'#9be05a',emissive:'#3a6a10',roughness:0.1,transparent:true,opacity:0.85}),
+  daempfer:P({color:'#4a3626',roughness:1,flatShading:true}),
+  schaftHolz:P({map:mkTex(shaftCanvas('#c9a066','#8a6334',[[0.17,0.19,'#1a1a1a'],[0.19,0.215,'#b8322a'],[0.215,0.225,'#f1ece0'],[0.225,0.25,'#1a1a1a']])),roughness:0.45,clearcoat:0.5}),
+  schaftNatur:P({map:mkTex(shaftCanvas('#b99868','#7a5a32',[[0.2,0.205,'#3a2a1a'],[0.23,0.235,'#3a2a1a']])),roughness:0.7}),
+  schaftCarbon:P({map:mkTex(shaftCanvas('#16181b',null,[[0.1,0.105,'#c9ced3']])),roughness:0.3,metalness:0.3,clearcoat:1}),
+  federRot: P({color:'#b8322a',roughness:0.95}),
+  federHell:P({color:'#efe8d8',roughness:0.95}),
+  federGrau:P({color:'#7e7364',roughness:0.95}),
+  vaneGelb: P({color:'#e8b512',roughness:0.45}),
+  vaneBlau: P({color:'#2a72c9',roughness:0.45}),
+  vaneWeiss:P({color:'#f2f2ef',roughness:0.45}),
+  nocke:    P({color:'#ffcf1f',roughness:0.35,transparent:true,opacity:0.92}),
+  nockeGruen:P({color:'#58c43a',roughness:0.35}),
+  spitze:   P({color:'#9aa2a7',roughness:0.22,metalness:1}),
+  stein:    P({color:'#55565b',roughness:0.55,flatShading:true,clearcoat:0.3})
+};
+
+/* ---------- Geometrie-Helfer ---------- */
+function setRep(m,rep){if(m.material.map){m.material.map=m.material.map.clone(); m.material.map.repeat.set(rep[0],rep[1]); m.material.map.needsUpdate=true;}}
+function add(parent,geo,key,part){const m=new THREE.Mesh(geo,M[key].clone()); m.userData.part=part; parent.add(m); return m;}
+function box(p,x0,x1,y0,y1,z0,z1,key,part){const m=add(p,new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),key,part); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); return m;}
+function rbox(p,x0,x1,y0,y1,z0,z1,key,part,r=0.0015){
+  const w=Math.abs(x1-x0),h=Math.abs(y1-y0),d=Math.abs(z1-z0); r=Math.min(r,w/2.2,h/2.2,d/2.2);
+  const s=new THREE.Shape(); s.moveTo(-w/2+r,-h/2); s.lineTo(w/2-r,-h/2); s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r); s.lineTo(w/2,h/2-r); s.quadraticCurveTo(w/2,h/2,w/2-r,h/2); s.lineTo(-w/2+r,h/2); s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r); s.lineTo(-w/2,-h/2+r); s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+  const g=new THREE.ExtrudeGeometry(s,{depth:Math.max(0.0002,d-2*r),bevelEnabled:true,bevelThickness:r,bevelSize:r*0.9,bevelSegments:2,curveSegments:4}); g.translate(0,0,-(d-2*r)/2);
+  const m=add(p,g,key,part); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); return m;
+}
+function cyl(p,a,b,r,key,part,seg=16,r2){const d=new THREE.Vector3().subVectors(b,a); const len=d.length(); const m=add(p,new THREE.CylinderGeometry(r2??r,r,len,seg,1),key,part); m.position.copy(a).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); return m;}
+function tube(p,pts,r,key,part,closed=false,smoothCurve=true){
+  let curve;
+  if(smoothCurve) curve=new THREE.CatmullRomCurve3(pts,closed,'centripetal');
+  else {curve=new THREE.CurvePath(); for(let i=0;i<pts.length-1;i++) curve.add(new THREE.LineCurve3(pts[i],pts[i+1]));}
+  const len=curve.getLength(); const m=add(p,new THREE.TubeGeometry(curve,Math.max(48,pts.length*6),r,8,closed),key,part);
+  setRep(m,[len/0.006,1]); return m;
+}
+function curvePts(ctrl,n=140){return new THREE.CatmullRomCurve3(ctrl.map(p=>V(p[0],p[1],0)),false,'centripetal').getSpacedPoints(n);}
+
+/* Querschnitt entlang einer Kurve. prof: Superellipsen-Exponent (klein = eckig, 1 = oval) oder 'd' (D-Profil).
+   Optionen: w,t (Funktionen von s), off (Versatz Richtung Bauch), zOff (seitlicher Versatz), planar (u über z), s0/s1 */
+function sweepGeo(pts,o){
+  const S=o.seg||28,N=pts.length,pos=[],uv=[],idx=[],s0=o.s0??0,s1=o.s1??1,pr=o.prof??0.28;
+  for(let i=0;i<N;i++){
+    const s=s0+(s1-s0)*(N>1?i/(N-1):0),p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(N-1,i+1)];
+    let tx=b.x-a.x,ty=b.y-a.y; const l=Math.hypot(tx,ty)||1; tx/=l; ty/=l;
+    const nx=ty,ny=-tx,w=o.w(s),t=o.t(s),off=o.off?o.off(s):0,zo=o.zOff?o.zOff(s):0, pe=typeof pr==='function'?pr(s):pr;
+    const cx=p.x+nx*off, cy=p.y+ny*off;
+    for(let j=0;j<=S;j++){
+      const an=j/S*Math.PI*2,c=Math.cos(an),sn=Math.sin(an), e=pe==='d'?(c>=0?0.95:0.16):pe;
+      const px=Math.sign(c)*Math.pow(Math.abs(c),e)*t/2, pz=Math.sign(sn)*Math.pow(Math.abs(sn),e)*w/2+zo;
+      pos.push(cx+nx*px,cy+ny*px,pz);
+      uv.push(o.planar?pz/o.planar+0.5+px/Math.max(t,1e-4)*0.03:j/S, o.vScale?s*o.vScale:s);
+    }
+  }
+  for(let i=0;i<N-1;i++) for(let j=0;j<S;j++){const a=i*(S+1)+j,b=a+S+1; idx.push(a,b,a+1,b,b+1,a+1);}
+  [0,N-1].forEach(i=>{const base=pos.length/3; let cx=0,cy=0,cz=0; for(let j=0;j<S;j++){const o2=(i*(S+1)+j)*3; cx+=pos[o2];cy+=pos[o2+1];cz+=pos[o2+2];}
+    pos.push(cx/S,cy/S,cz/S); uv.push(0.5,0.5);
+    for(let j=0;j<=S;j++){const o2=(i*(S+1)+j)*3; pos.push(pos[o2],pos[o2+1],pos[o2+2]); uv.push(0.5+0.4*Math.cos(j/S*6.283),0.5+0.4*Math.sin(j/S*6.283));}
+    for(let j=0;j<S;j++) idx.push(base,base+1+j,base+2+j);});
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* Mittelteil-Abschnitt als Loft entlang y (rund, mit Fenster) */
+function riserSeg(p,y0,y1,f,key,part,n){
+  const pts=[]; for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n; pts.push(V(f.back(y)+f.D(y)/2,y));}
+  return add(p,sweepGeo(pts,{w:f.W,t:f.D,zOff:f.zOff,prof:f.prof,s0:y0,s1:y1,planar:f.planar,seg:36}),key,part);
+}
+/* Gefrästes Metall-Mittelteil: Seitenprofil extrudiert, mit Fasen und Aussparungen */
+function slab(p,y0,y1,back,belly,z0,z1,key,part,holes=[],bev=0.0028){
+  const sh=new THREE.Shape(),n=30;
+  for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n; i?sh.lineTo(back(y),y):sh.moveTo(back(y),y);}
+  for(let i=n;i>=0;i--){const y=y0+(y1-y0)*i/n; sh.lineTo(belly(y),y);}
+  holes.forEach(h=>{const q=new THREE.Path(); q.absellipse(h[0],h[1],h[2],h[3],0,Math.PI*2,true); sh.holes.push(q);});
+  bev=Math.min(bev,(z1-z0)*0.3);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:(z1-z0)-2*bev,bevelEnabled:true,bevelThickness:bev,bevelSize:bev*0.85,bevelSegments:3,curveSegments:32});
+  g.translate(0,0,z0+bev); return add(p,g,key,part);
+}
+
+/* Wurfarm mit Laminatschichten, Tip-Verstärkung, Sehnenkerbe und Sehnenschlaufe.
+   Liefert den Sehnenverlauf am Bauch (Auflagepunkt → Kerbe). */
+function limb(parent,ctrl,o,part){
+  const pts=curvePts(ctrl,150),L=pts.length,sAt=i=>i/(L-1),tk=o.tipThick||1.4,tp=o.tipPart||'tips';
+  (o.layers||[[0,1,o.mat]]).forEach(([a,b,key])=>add(parent,sweepGeo(pts,{w:o.w,t:s=>o.t(s)*(b-a),off:s=>o.t(s)*((a+b)/2-0.5),prof:o.prof??0.22}),key,part));
+  const k0=Math.floor(L*(1-(o.tipLen||0.06)));
+  add(parent,sweepGeo(pts.slice(k0),{w:s=>o.w(s)*1.05,t:s=>o.t(s)*tk,prof:0.42,s0:sAt(k0),s1:1}),o.tipMat||o.mat,tp);
+  const kk=L-1-Math.round(L*0.025);
+  add(parent,sweepGeo(pts.slice(kk-1,kk+2),{w:s=>o.w(s)*1.09,t:s=>o.t(s)*tk*1.05,prof:0.3,s0:sAt(kk-1),s1:sAt(kk+1)}),'kerbe','sehnenkerben');
+  if(o.horn){const e=pts[L-1],d=new THREE.Vector3().subVectors(e,pts[L-4]).normalize(); const hr=Math.max(o.w(1),o.t(1)*tk)*0.55;
+    const cn=add(parent,new THREE.CylinderGeometry(0.0015,hr,0.034,16),o.tipMat,tp); cn.position.copy(e).addScaledVector(d,0.016); cn.quaternion.setFromUnitVectors(V(0,1,0),d);}
+  const rS=o.rString||0.0021;
+  const frame=i=>{const p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(L-1,i+1)]; let tx=b.x-a.x,ty=b.y-a.y; const l=Math.hypot(tx,ty); return {p,tx:tx/l,ty:ty/l};};
+  const bp=i=>{const {p,tx,ty}=frame(i); const th=o.t(sAt(i))*(i>=k0?tk:1)/2+rS; return V(p.x+ty*th,p.y-tx*th,0);};
+  let ci=kk;
+  if(o.recurve){let best=-1e9; for(let i=Math.floor(L*0.6);i<=kk;i++){const q=bp(i); if(q.x>best){best=q.x;ci=i;}}}
+  const path=[]; for(let i=ci;i<kk;i+=2) path.push(bp(i)); path.push(bp(kk));
+  const {p:q,tx,ty}=frame(kk), a=o.t(sAt(kk))*tk*1.05/2+rS*0.9, b=o.w(sAt(kk))*1.09/2+rS*0.9, lp=[];
+  for(let j=0;j<24;j++){const an=j/24*Math.PI*2; lp.push(V(q.x+ty*a*Math.cos(an),q.y-tx*a*Math.cos(an),b*Math.sin(an)));}
+  tube(parent,lp,rS*1.15,o.stringMat||'sehne','sehnenschlaufe',true);
+  return {path};
+}
+function mirrorDown(parent,top,rename){
+  const b=top.clone(true); b.scale.y=-1;
+  b.traverse(o=>{if(o.isMesh){o.material=o.material.clone(); if(rename[o.userData.part]) o.userData.part=rename[o.userData.part];}});
+  parent.add(b);
+}
+function bowString(p,topPath,o){
+  const bot=topPath.map(v=>V(v.x,-v.y,v.z)).reverse();
+  tube(p,[...bot,...topPath],o.r,o.mat,'sehne',false,false);
+  const x0=topPath[0].x;
+  if(o.serv){const m=cyl(p,V(x0,o.serv[0]),V(x0,o.serv[1]),o.r*1.5,'wicklung','mittelwicklung',12); setRep(m,[1,(o.serv[1]-o.serv[0])/0.0011]);}
+  (o.nock||[]).forEach(y=>{cyl(p,V(x0,y-0.0024),V(x0,y+0.0024),o.r*2.6,o.nockMat||'messing','nockpunkt',16);});
+  return x0;
+}
+/* Pfeil in Einzelteilen: Nocke, Schaft, (Einschraubhülse), Spitze, Leitfeder, Befiederung */
+function arrow(p,nock,pass,o){
+  const g=new THREE.Group(),r=o.r,L=o.len,put=(geo,key,part)=>{const m=new THREE.Mesh(geo,M[key].clone()); m.userData.part=part; m.userData.arrow=true; g.add(m); return m;};
+  const nk=o.nock||'nocke';
+  const nb=put(new THREE.CylinderGeometry(r*1.05,r*1.25,0.013,14),nk,'pfeilnocke'); nb.rotation.z=Math.PI/2; nb.position.x=-0.0095;
+  [1,-1].forEach(sg=>{const pr=put(new THREE.BoxGeometry(0.0065,r*1.9,r*0.55),nk,'pfeilnocke'); pr.position.set(-0.0012,0,sg*r*0.75);});
+  const sl=L-0.05; const sh=put(new THREE.CylinderGeometry(r,r,sl,14),o.shaft,'pfeilschaft'); sh.rotation.z=Math.PI/2; sh.position.x=-0.016-sl/2;
+  let tipX=-0.016-sl;
+  if(o.insert){const ins=put(new THREE.CylinderGeometry(r*1.04,r*1.04,0.007,14),'aluSilber','einschraubhuelse'); ins.rotation.z=Math.PI/2; ins.position.x=tipX-0.0035; tipX-=0.007;}
+  if(o.stone){const st=put(new THREE.TetrahedronGeometry(r*3.2,0),'stein','pfeilspitze'); st.scale.set(2.2,0.9,0.35); st.position.x=tipX-r*4;
+    const w=put(new THREE.CylinderGeometry(r*1.25,r*1.25,0.02,10),'sehneNatur','pfeilspitze'); w.rotation.z=Math.PI/2; w.position.x=tipX+0.004;}
+  else {const c1=put(new THREE.CylinderGeometry(r*1.02,r*1.02,0.018,14),'spitze','pfeilspitze'); c1.rotation.z=Math.PI/2; c1.position.x=tipX-0.009;
+    const c2=put(new THREE.ConeGeometry(r*1.02,0.013,14),'spitze','pfeilspitze'); c2.rotation.z=Math.PI/2; c2.position.x=tipX-0.0245;}
+  const vs=new THREE.Shape(),vl=o.vLen,vh=o.vH;
+  if(o.vane){vs.moveTo(0,0); vs.lineTo(-vl,0); vs.quadraticCurveTo(-vl*0.95,vh*0.9,-vl*0.55,vh); vs.quadraticCurveTo(-vl*0.15,vh*0.95,0,0);}
+  else {vs.moveTo(0,0); vs.lineTo(-vl,0); vs.lineTo(-vl*0.97,vh*0.4); vs.quadraticCurveTo(-vl*0.8,vh*1.05,-vl*0.5,vh); vs.lineTo(-vl*0.08,vh*0.5); vs.quadraticCurveTo(0,vh*0.2,0,0);}
+  const vg=new THREE.ShapeGeometry(vs,12);
+  for(let k=0;k<3;k++){const a=Math.PI/2+k*2*Math.PI/3; const v=put(vg,k===0?o.cock:o.hen,k===0?'leitfeder':'befiederung'); v.position.set(-0.03,Math.cos(a)*r*0.98,Math.sin(a)*r*0.98); v.rotation.x=a;}
+  g.position.copy(nock); const dx=pass.x-nock.x,dz=pass.z-nock.z; g.rotation.y=Math.atan2(dz,-dx);
+  p.add(g);
+}
+/* Kasten entlang einer schrägen Auflagefläche (Wurfarmtasche) */
+function padBox(p,padX,slope,y0,y1,dx0,dx1,z0,z1,key,part,r=0.0015){
+  const ym=(y0+y1)/2, len=(y1-y0)*Math.hypot(1,slope), xm=padX(ym)+(dx0+dx1)/2;
+  const m=rbox(p,xm-(dx1-dx0)/2,xm+(dx1-dx0)/2,ym-len/2,ym+len/2,z0,z1,key,part,r);
+  m.rotation.z=-Math.atan(slope); return m;
+}
+
+const BUILDERS = {
+  /* Takedown-Recurve mit Holzmittelteil (Aufbau wie gängige Einsteigerbögen):
+     Wurfarm liegt auf der Zielseite (Rücken) in der Wurfarmtasche am Mittelteilende, Passstift + Rändelschraube. */
+  tradRecurve(g){
+    const R=0.27,W0=0.036,Ww=0.022,WE=0.054,SL=0.128;
+    const pad=ay=>-0.0256+SL*(ay-0.195);
+    const back=y=>-0.036+0.02*(y/R)**2;
+    const Dn=y=>0.026+0.026*bump(y,0.09,0.07)+0.039*bump(y,-0.07,0.045);
+    const D=Dn;
+    const win=y=>smooth(0.0205,0.0235,y)*(1-smooth(0.14,0.18,y));
+    const W=y=>W0+(WE-W0)*smooth(0.15,0.2,Math.abs(y))-(W0-Ww)*win(y), zOff=y=>-(W0-Ww)*win(y)/2;
+    const prof=y=>0.34+0.3*smooth(-0.16,-0.12,y)*(1-smooth(-0.01,0.015,y));
+    const f={back,D,W,zOff,prof,planar:WE};
+    riserSeg(g,-R,-0.135,f,'riserTrad','mittelteil',50);
+    riserSeg(g,-0.135,0.006,f,'riserTrad','griff',50);
+    riserSeg(g,0.006,0.02,f,'riserTrad','mittelteil',6);
+    riserSeg(g,0.02,0.18,f,'riserTrad','pfeilfenster',100);
+    riserSeg(g,0.18,R,f,'riserTrad','mittelteil',50);
+    const zf=zOff(0.06)+W(0.06)/2;
+    rbox(g,back(0.024)+0.004,back(0.024)+D(0.024)-0.003,0.0232,0.0262,zf,W0/2-0.0015,'fell','pfeilauflage',0.0012);
+    rbox(g,back(0.045)+0.004,back(0.045)+D(0.045)-0.004,0.0262,0.062,zf-0.0005,zf+0.0022,'leder','pfeilanlage',0.0008);
+    const top=new THREE.Group();
+    // Wurfarmtasche: Auflageplatte + seitliche Wangen
+    padBox(top,pad,SL,0.19,0.27,-0.0006,0.0012,-0.0232,0.0232,'phenol','wurfarmtasche',0.0006);
+    [1,-1].forEach(s=>padBox(top,pad,SL,0.19,0.268,-0.0145,0.004,s>0?0.0232:-0.0275,s>0?0.0275:-0.0232,'riserTrad','wurfarmtasche',0.0015));
+    const w=s=>0.044-0.029*s**1.1, t=s=>0.0125-0.006*s;
+    const lim=limb(top,[[-0.0319,0.195],[-0.0223,0.27],[-0.008,0.33],[0.02,0.41],[0.08,0.54],[0.14,0.645],[0.178,0.707],[0.195,0.742],[0.195,0.768],[0.184,0.788],[0.168,0.801]],
+      {w,t,prof:0.24,recurve:true,tipMat:'phenol',tipLen:0.075,tipThick:1.45,
+       layers:[[0,0.15,'veneer'],[0.15,0.19,'glasSchwarz'],[0.19,0.81,'ahorn'],[0.81,0.85,'glasSchwarz'],[0.85,1,'veneer']]},'wurfarm_oben');
+    const lb=pad(0.234)-0.0124;
+    cyl(top,V(lb+0.0004,0.234),V(lb-0.0024,0.234),0.0125,'stahl','wurfarmschraube',24);
+    cyl(top,V(lb-0.0024,0.234),V(lb-0.009,0.234),0.0105,'messing','wurfarmschraube',28);
+    const pb=pad(0.208)-0.0124;
+    cyl(top,V(pb+0.0004,0.208),V(pb-0.0018,0.208),0.0026,'stahl','passstift',12);
+    mirrorDown(g,top,{wurfarm_oben:'wurfarm_unten'}); g.add(top);
+    const ay=0.0262+0.0042;
+    const x0=bowString(g,lim.path,{r:0.0021,mat:'sehne',serv:[-0.075,0.11],nock:[ay+0.0075]});
+    [0.46,-0.46].forEach(y=>{const r=rng(y>0?3:7); for(let k=0;k<9;k++){const s=add(g,new THREE.IcosahedronGeometry(0.0055+r()*0.003,1),'daempfer','sehnendaempfer'); s.position.set(x0+(r()-0.5)*0.012,y+(r()-0.5)*0.03,(r()-0.5)*0.014);}});
+    arrow(g,V(x0,ay,0),V(0,ay,zf+0.0022+0.0042),{r:0.0042,len:0.76,shaft:'schaftHolz',cock:'federRot',hen:'federHell',vLen:0.115,vH:0.014,nock:'nockeGruen'});
+  },
+  selfbow(g){
+    const top=new THREE.Group();
+    const w=s=>{const h=smooth(0.06,0.17,s); return lerp(0.027,0.055-0.042*s**1.4,h);};
+    const t=s=>{const h=smooth(0.06,0.17,s); return lerp(0.034,0.018-0.008*s,h);};
+    const lim=limb(top,[[0,0],[0.003,0.08],[0.035,0.3],[0.085,0.5],[0.13,0.68],[0.16,0.84]],{w,t,prof:0.3,mat:'holzNatur',tipMat:'holzNatur',tipThick:1.06,tipLen:0.05,stringMat:'sehneNatur',rString:0.0024},'wurfarm_oben');
+    mirrorDown(g,top,{wurfarm_oben:'wurfarm_unten'}); g.add(top);
+    const gp=[]; for(let i=0;i<=12;i++) gp.push(V(0,-0.065+0.13*i/12));
+    add(g,sweepGeo(gp,{w:()=>0.031,t:()=>0.038,prof:0.55,seg:32}),'wickel','griff');
+    const x0=bowString(g,lim.path,{r:0.0024,mat:'sehneNatur',nock:[0.081],nockMat:'wicklung'});
+    const ay=0.072;
+    arrow(g,V(x0,ay,0),V(0,ay,0.025),{r:0.0045,len:0.74,shaft:'schaftNatur',cock:'federGrau',hen:'federHell',vLen:0.12,vH:0.013,nock:'schaftNatur',stone:true});
+  },
+  longbow(g){
+    const top=new THREE.Group();
+    const w=s=>{const h=smooth(0.05,0.14,s); return lerp(0.028,0.034-0.022*s**1.2,h);};
+    const t=s=>{const h=smooth(0.05,0.14,s); return lerp(0.037,0.034-0.02*s,h);};
+    const lim=limb(top,[[0,0],[0.002,0.1],[0.03,0.35],[0.075,0.55],[0.125,0.75],[0.158,0.9]],{w,t,prof:'d',mat:'eibe',tipMat:'horn',tipPart:'hornnocke',tipLen:0.06,tipThick:1.3,horn:true},'wurfarm_oben');
+    mirrorDown(g,top,{wurfarm_oben:'wurfarm_unten'}); g.add(top);
+    const gp=[]; for(let i=0;i<=12;i++) gp.push(V(0,-0.075+0.12*i/12));
+    add(g,sweepGeo(gp,{w:()=>0.0325,t:()=>0.0425,prof:0.6,seg:32}),'lederGriff','griff');
+    const pl=add(g,new THREE.CircleGeometry(0.011,32),'perlmutt','pfeilplatte'); pl.scale.set(1,1.55,1); pl.position.set(0,0.066,0.0153);
+    const x0=bowString(g,lim.path,{r:0.0022,mat:'sehne',serv:[-0.06,0.12],nock:[0.072],nockMat:'wicklung'});
+    const ay=0.062;
+    arrow(g,V(x0,ay,0),V(0,ay,0.021),{r:0.0045,len:0.78,shaft:'schaftHolz',cock:'federRot',hen:'federGrau',vLen:0.13,vH:0.015,nock:'horn'});
+  },
+  /* Sportrecurve mit ILF-Wurfarmtaschen */
+  olympic(g){
+    const R=0.32,SL=0.134,pad=ay=>-0.0307+SL*(ay-0.255);
+    const back=y=>-0.046+0.024*(y/R)**2,thick=y=>0.03+0.026*bump(y,0.07,0.1)+0.008*bump(y,-0.07,0.06);
+    const belly=y=>back(y)+thick(y);
+    const zA=-0.019,zB=0.019,zW=-0.005,mid=y=>(back(y)+belly(y))/2;
+    slab(g,-R,0.012,back,belly,zA,zB,'aluBlau','mittelteil',[[mid(-0.2),-0.2,0.007,0.03]]);
+    slab(g,0.012,0.17,back,belly,zA,zW,'aluBlau','pfeilfenster');
+    slab(g,0.17,R,back,belly,zA,zB,'aluBlau','mittelteil',[[mid(0.205),0.205,0.007,0.026]]);
+    const env=y=>smooth(-0.152,-0.128,y)*(1-smooth(-0.012,0.003,y));
+    const gb=y=>back(y)+0.0012-0.0032*env(y), gD=y=>thick(y)-0.0024+env(y)*(0.012+0.024*bump(y,-0.075,0.04)+0.006*bump(y,-0.02,0.03));
+    riserSeg(g,-0.152,0.003,{back:gb,D:gD,W:y=>0.0355+0.0075*env(y),zOff:()=>0,prof:y=>0.3+0.32*env(y)},'griffHolz','griff',60);
+    // Fingerschlinge
+    const sl=add(g,new THREE.TorusGeometry(0.03,0.0019,8,40),'federRot','fingerschlinge'); sl.rotation.x=Math.PI/2; sl.position.set(back(-0.03)-0.018,-0.03,0);
+    // Auflage, Button, Klicker
+    rbox(g,-0.008,0.006,0.0158,0.0172,zW,0.0045,'kunststoff','pfeilauflage',0.0005);
+    rbox(g,-0.015,0.012,0.008,0.032,zW,zW+0.0015,'kunststoff','pfeilauflage',0.0006);
+    cyl(g,V(0,0.0215,-0.03),V(0,0.0215,-0.0029),0.0042,'stahl','button',20);
+    cyl(g,V(0,0.0215,-0.045),V(0,0.0215,-0.031),0.0072,'aluSilber','button',24);
+    cyl(g,V(0,0.0215,-0.031),V(0,0.0215,-0.026),0.0082,'stahl','button',6);
+    rbox(g,-0.058,-0.041,0.09,0.104,-0.002,0.0075,'aluSilber','klicker',0.001);
+    box(g,-0.0545,-0.0485,0.02,0.096,0.0034,0.0042,'stahl','klicker');
+    // Visier
+    rbox(g,-0.066,-0.044,0.172,0.214,0.012,0.026,'aluSilber','visierausleger',0.0015);
+    rbox(g,-0.31,-0.06,0.188,0.204,0.014,0.024,'carbonRohr','visierausleger',0.002);
+    rbox(g,-0.326,-0.306,-0.03,0.235,0.015,0.027,'aluSilber','visierschiene',0.0015);
+    rbox(g,-0.322,-0.31,0.09,0.11,0.004,0.015,'aluSilber','visierschiene',0.0012);
+    const ring=add(g,new THREE.TorusGeometry(0.0055,0.0011,10,28),'aluSilber','visierkorn'); ring.position.set(-0.316,0.1,0.0); ring.rotation.y=Math.PI/2;
+    cyl(g,V(-0.316,0.1,0.0055),V(-0.316,0.1,0.0005),0.0006,'pin','visierkorn',6);
+    // Stabilisierung
+    const ys=-0.18,xs=back(ys);
+    cyl(g,V(xs+0.002,ys),V(xs-0.012,ys),0.011,'gummi','daempfer',24);
+    cyl(g,V(xs-0.012,ys),V(-0.09,ys),0.0085,'aluSilber','verlaengerung',20);
+    rbox(g,-0.116,-0.09,ys-0.012,ys+0.012,-0.012,0.012,'aluSilber','vbar',0.002);
+    const lr=cyl(g,V(-0.116,ys),V(-0.82,ys),0.0068,'carbonRohr','langstab',20,0.0092); setRep(lr,[2,30]);
+    [[-0.82,-0.84,0.017],[-0.84,-0.86,0.017],[-0.86,-0.875,0.0085]].forEach(q=>cyl(g,V(q[0],ys),V(q[1],ys),q[2],'stahl','gewichte',28));
+    [1,-1].forEach(sz=>{const d=V(0.72,-0.32,0.62*sz).normalize(),a=V(-0.1,ys,0),b=a.clone().addScaledVector(d,0.3);
+      cyl(g,a,b,0.0055,'carbonRohr','seitenstab',16); cyl(g,b,b.clone().addScaledVector(d,0.02),0.014,'stahl','gewichte',24); cyl(g,b.clone().addScaledVector(d,0.021),b.clone().addScaledVector(d,0.04),0.014,'stahl','gewichte',24);});
+    // ILF-Wurfarmtaschen
+    const top=new THREE.Group();
+    padBox(top,pad,SL,0.248,0.326,-0.0004,0.007,-0.031,0.031,'aluBlau','wurfarmtasche',0.003);
+    [1,-1].forEach(s=>padBox(top,pad,SL,0.25,0.324,-0.0155,0.004,s>0?0.0255:-0.031,s>0?0.031:-0.0255,'aluBlau','wurfarmtasche',0.0018));
+    cyl(top,V(pad(0.251)+0.002,0.2505),V(pad(0.251)-0.015,0.2505),0.0078,'aluSilber','wurfarmschraube',28);
+    cyl(top,V(pad(0.251)-0.015,0.2505),V(pad(0.251)-0.018,0.2505),0.0042,'stahl','wurfarmschraube',6);
+    const w=s=>0.05-0.031*s**1.2,t=s=>0.0125-0.006*s;
+    const lim=limb(top,[[-0.037,0.255],[-0.0283,0.32],[-0.012,0.39],[0.02,0.47],[0.085,0.6],[0.165,0.71],[0.22,0.79],[0.245,0.835],[0.246,0.865],[0.234,0.88],[0.218,0.889]],
+      {w,t,prof:0.2,recurve:true,tipMat:'tipWeiss',tipLen:0.06,tipThick:1.35,layers:[[0,0.22,'carbonWeave'],[0.22,0.78,'holzKern'],[0.78,1,'carbonWeave']]},'wurfarm_oben');
+    mirrorDown(g,top,{wurfarm_oben:'wurfarm_unten'}); g.add(top);
+    const ay=0.0215;
+    const x0=bowString(g,lim.path,{r:0.002,mat:'sehne',serv:[-0.08,0.12],nock:[ay+0.0062,ay-0.0062]});
+    arrow(g,V(x0,ay,0),V(0,ay,0),{r:0.0028,len:0.72,shaft:'schaftCarbon',cock:'vaneGelb',hen:'vaneWeiss',vLen:0.05,vH:0.01,vane:true,nock:'nocke',insert:true});
+  },
+  compound(g){
+    const R=0.29,back=y=>-0.05+0.012*(y/R)**2,thick=y=>0.036+0.008*bump(y,0.08,0.08),belly=y=>back(y)+thick(y),zA=-0.017,zB=0.017,zW=-0.006,mid=y=>(back(y)+belly(y))/2;
+    slab(g,-R,0.012,back,belly,zA,zB,'aluSchwarz','mittelteil',[[mid(-0.24),-0.24,0.0095,0.032],[mid(-0.175),-0.175,0.008,0.02]]);
+    slab(g,0.012,0.16,back,belly,zA,zW,'aluSchwarz','pfeilfenster');
+    slab(g,0.16,R,back,belly,zA,zB,'aluSchwarz','mittelteil',[[mid(0.205),0.205,0.0085,0.026],[mid(0.255),0.255,0.0075,0.02]]);
+    const genv=y=>smooth(-0.137,-0.115,y)*(1-smooth(-0.012,0.003,y));
+    riserSeg(g,-0.137,0.003,{back:y=>back(y)+0.0012-0.003*genv(y),D:y=>thick(y)-0.0024+genv(y)*(0.009+0.014*bump(y,-0.07,0.04)),W:y=>0.0315+0.006*genv(y),zOff:()=>0,prof:y=>0.3+0.28*genv(y)},'kunststoff','griff',50);
+    rbox(g,-0.014,0.012,0.006,0.03,zW,zW+0.006,'aluSilber','pfeilauflage',0.0015);
+    [0.0026,-0.0026].forEach(z=>{const m=box(g,-0.02,0.004,0.0315,0.033,z-0.0006,z+0.0006,'stahl','pfeilauflage'); m.rotation.x=z>0?-0.35:0.35;});
+    // Visier
+    rbox(g,-0.066,-0.048,0.135,0.175,0.012,0.024,'aluSchwarz','visierausleger',0.0015);
+    rbox(g,-0.215,-0.06,0.149,0.165,0.014,0.022,'carbonRohr','visierausleger',0.002);
+    rbox(g,-0.23,-0.205,0.075,0.205,0.012,0.026,'aluSchwarz','visierschiene',0.002);
+    const hs=add(g,new THREE.CylinderGeometry(0.022,0.022,0.024,40,1,true),'aluSchwarz','scope'); hs.rotation.z=Math.PI/2; hs.position.set(-0.245,0.125,0);
+    const ln=add(g,new THREE.CircleGeometry(0.021,40),'linse','linse'); ln.position.set(-0.245,0.125,0); ln.rotation.y=Math.PI/2;
+    rbox(g,-0.24,-0.226,0.118,0.132,0.006,0.016,'aluSchwarz','scope',0.001);
+    const lb=add(g,new THREE.CapsuleGeometry(0.0025,0.01,4,10),'libelle','libelle'); lb.rotation.z=Math.PI/2; lb.position.set(-0.245,0.1,0);
+    const dot=add(g,new THREE.SphereGeometry(0.0018,12,8),'pin','visierpunkt'); dot.position.set(-0.245,0.125,0);
+    // Stabilisierung
+    const ys=-0.185;
+    cyl(g,V(back(ys)+0.002,ys),V(-0.075,ys),0.011,'gummi','daempfer',24);
+    const fr=cyl(g,V(-0.075,ys),V(-0.36,ys),0.0085,'carbonRohr','langstab',20,0.0095); setRep(fr,[2,16]);
+    [[-0.36,-0.38],[-0.38,-0.4]].forEach(q=>cyl(g,V(q[0],ys),V(q[1],ys),0.016,'stahl','gewichte',28));
+    const sa=V(back(ys)-0.004,ys,0),sd=V(0.6,-0.28,-0.75).normalize(),se=sa.clone().addScaledVector(sd,0.24);
+    cyl(g,sa,se,0.0062,'carbonRohr','seitenstab',16); cyl(g,se,se.clone().addScaledVector(sd,0.035),0.014,'stahl','gewichte',24);
+    // Kabelführung und Gleiter
+    cyl(g,V(belly(0.11)-0.004,0.11,-0.01),V(0.1,0.11,-0.036),0.0042,'carbonRohr','kabelfuehrung',16);
+    rbox(g,0.062,0.084,0.098,0.124,-0.044,-0.026,'kunststoff','kabelgleiter',0.002);
+    // Wurfarmtaschen, Split-Limbs, Rollen
+    const top=new THREE.Group();
+    rbox(top,back(0.27)-0.004,belly(0.27)+0.014,0.248,0.298,-0.025,0.025,'aluSchwarz','wurfarmtasche',0.004);
+    cyl(top,V(belly(0.268)+0.014,0.27),V(belly(0.268)+0.024,0.27),0.0095,'aluSilber','wurfarmschraube',28);
+    const lp=curvePts([[0.004,0.255],[0.04,0.3],[0.08,0.34],[0.112,0.365],[0.128,0.375]],40);
+    [0.0135,-0.0135].forEach(z=>add(top,sweepGeo(lp,{w:()=>0.012,t:s=>0.0135-0.004*s,prof:0.28,zOff:()=>z}),'limbSchwarz','wurfarm_oben'));
+    const ax=V(0.135,0.38);
+    const cs=new THREE.Shape(); cs.absellipse(0.004,0.003,0.042,0.036,0,Math.PI*2,false);
+    [[-0.012,0.006,0.012,0.006],[0.012,-0.008,0.008,0.004],[-0.004,-0.018,0.007,0.004]].forEach(h=>{const q=new THREE.Path(); q.absellipse(h[0],h[1],h[2],h[3],0,Math.PI*2,true); cs.holes.push(q);});
+    [[-0.0085,-0.005],[0.005,0.0085]].forEach(([z0,z1])=>{const cg=new THREE.ExtrudeGeometry(cs,{depth:z1-z0-0.001,bevelEnabled:true,bevelThickness:0.0005,bevelSize:0.0005,bevelSegments:1,curveSegments:48}); cg.translate(0,0,z0+0.0005); const cm=add(top,cg,'cam','cams'); cm.position.copy(ax);});
+    const core=add(top,new THREE.CylinderGeometry(0.035,0.035,0.01,40),'aluSchwarz','cams'); core.rotation.x=Math.PI/2; core.position.set(ax.x+0.002,ax.y+0.002,0);
+    const mod=add(top,new THREE.CylinderGeometry(0.016,0.016,0.003,28),'camAkzent','modul'); mod.rotation.x=Math.PI/2; mod.position.set(ax.x-0.012,ax.y-0.008,0.0098);
+    cyl(top,V(ax.x,ax.y,-0.024),V(ax.x,ax.y,0.024),0.0034,'stahl','achse',14);
+    mirrorDown(g,top,{wurfarm_oben:'wurfarm_unten'}); g.add(top);
+    const st=V(ax.x+0.039,ax.y+0.004);
+    const ay=0.0366;
+    const x0=bowString(g,[V(st.x,0.2),st],{r:0.0021,mat:'sehneDunkel',serv:[-0.07,0.1]});
+    [[V(0.105,0.355,0.004),V(0.074,0.11,-0.031),V(0.108,-0.352,0.004)],[V(0.12,0.348,-0.004),V(0.073,0.104,-0.037),V(0.104,-0.357,-0.004)]].forEach(c=>{
+      const pts=[c[0],c[0].clone().lerp(c[1],0.5).add(V(-0.003,0,-0.006)),c[1],c[1].clone().lerp(c[2],0.5).add(V(-0.003,0,-0.006)),c[2]]; tube(g,pts,0.0018,'kabel','kabel');});
+    const dl=add(g,new THREE.TorusGeometry(0.011,0.0019,8,24,Math.PI),'dloop','dloop'); dl.rotation.z=-Math.PI/2; dl.position.set(x0,ay,0);
+    [ay+0.011,ay-0.011].forEach(y=>{const k=add(g,new THREE.SphereGeometry(0.0034,12,8),'dloop','dloop'); k.position.set(x0,y,0);});
+    const peep=add(g,new THREE.TorusGeometry(0.0062,0.0022,10,24),'kunststoff','peep'); peep.rotation.y=Math.PI/2; peep.position.set(x0,0.23,0);
+    arrow(g,V(x0,ay,0),V(0,ay,0),{r:0.0029,len:0.7,shaft:'schaftCarbon',cock:'vaneBlau',hen:'vaneWeiss',vLen:0.045,vH:0.011,vane:true,nock:'nocke',insert:true});
+  }
+};
+
+/* ===================================================================== Szene */
+const cv=document.getElementById('cv'), stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.95;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.physicallyCorrectLights=false;
+const scene=new THREE.Scene();
+if(THREE.RoomEnvironment){try{const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;}catch(e){}}
+scene.add(new THREE.HemisphereLight(0xffffff,0x7d847a,scene.environment?0.35:0.8));
+const sun=new THREE.DirectionalLight(0xfff4e6,scene.environment?1.4:1.8); sun.position.set(0.7,4,1.2); scene.add(sun);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-1.9,right:1.9,top:1.9,bottom:-1.9,near:0.5,far:8}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.0015;
+const rim=new THREE.DirectionalLight(0xdfe8ff,0.6); rim.position.set(-1.5,1.2,-2.5); scene.add(rim);
+const fill=new THREE.DirectionalLight(0xffffff,0.45); fill.position.set(-2,1,-1.5); scene.add(fill);
+const camera=new THREE.PerspectiveCamera(36,1,0.01,50);
+const controls=new THREE.OrbitControls(camera,cv);
+controls.enableDamping=true; controls.dampingFactor=0.09; controls.minDistance=0.15; controls.maxDistance=7; controls.screenSpacePanning=true;
+const root=new THREE.Group(); scene.add(root);
+// weicher Bodenschatten
+const shC=document.createElement('canvas'); shC.width=shC.height=128; {const x=shC.getContext('2d'); const gr=x.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(0,0,0,0.28)'); gr.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=gr; x.fillRect(0,0,128,128);}
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shC),transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2; shadow.position.y=-0.968; scene.add(shadow);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.ShadowMaterial({opacity:0.2})); floor.rotation.x=-Math.PI/2; floor.position.y=-0.97; floor.receiveShadow=true; scene.add(floor);
+
+let pickables=[], built=[];
+const state={mode:'single',bow:'jagdrecurve',a:'jagdrecurve',b:'olympischer-recurve',part:null,hover:null,arrow:true,diff:true,view:'three'};
+const COMPARE_X=[-0.5,0.78];
+
+function framing(){return state.mode!=='compare'?{cx:-0.16,H:2.2,W:1.25}:{cx:0.0,H:2.25,W:2.6};}
+function rebuild(){
+  while(root.children.length) root.remove(root.children[0]);
+  pickables=[]; built=[];
+  const ids=state.mode!=='compare'?[state.bow]:[state.a,state.b];
+  ids.forEach((id,i)=>{
+    const g=new THREE.Group(); BUILDERS[BOWS[id].modell](g);
+    g.position.x=state.mode!=='compare'?0:COMPARE_X[i];
+    g.traverse(o=>{if(o.isMesh){o.castShadow=o.material.opacity>=1; o.userData.bow=id; o.userData.slot=i; pickables.push(o); if(o.userData.arrow) o.visible=state.arrow;}});
+    root.add(g); built.push({id,g});
+  });
+  const f=framing(); shadow.position.x=f.cx; shadow.scale.set(f.W*0.9,0.7,1);
+  applyHighlights();
+}
+function partsOf(id){return new Set(BOWS[id].teileListe);}
+function applyHighlights(){
+  let uA=new Set(), uB=new Set();
+  if(state.mode==='compare'&&state.diff&&state.a!==state.b){const A=partsOf(state.a),B=partsOf(state.b); A.forEach(p=>{if(!B.has(p))uA.add(p);}); B.forEach(p=>{if(!A.has(p))uB.add(p);});}
+  const gold=new THREE.Color(getVar('--gold')||'#c99600'), red=new THREE.Color(getVar('--red')||'#c3372c');
+  const sel=state.part?(PARTS[state.part].zeigt||state.part):null;
+  pickables.forEach(m=>{
+    const p=m.userData.part;
+    let c=null,k=0;
+    if(m.userData.slot===0&&uA.has(p)||m.userData.slot===1&&uB.has(p)){c=red;k=0.7;}
+    if(state.hover===p&&sel!==p){c=c||new THREE.Color(0xffffff);k=Math.max(k,0.22);}
+    if(sel===p){c=gold;k=0.62;}
+    if(!m.userData.baseEm){m.userData.baseEm=1; m.userData.e0=m.material.emissive.getHex(); m.userData.k0=m.material.emissiveIntensity;}
+    if(c){m.material.emissive.copy(c); m.material.emissiveIntensity=k;} else {m.material.emissive.setHex(m.userData.e0); m.material.emissiveIntensity=m.userData.k0;}
+  });
+}
+function getVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+
+/* Kamera */
+const VIEWS={side:V(0.16,0.07,1),three:V(0.75,0.24,0.85),archer:V(1,0.1,0.06),front:V(-1,0.1,0.25)};
+let tween=null;
+const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fitDist(){const f=framing(), th=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)); return Math.max(f.H/(2*th),f.W/(2*th*camera.aspect))*1.06;}
+function goView(name,instant){
+  state.view=name; const f=framing(); const tgt=V(f.cx,0,0); const dir=VIEWS[name].clone().normalize();
+  tweenTo(tgt.clone().addScaledVector(dir,fitDist()),tgt,instant);
+}
+function tweenTo(pos,tgt,instant){
+  if(instant||reduced){camera.position.copy(pos); controls.target.copy(tgt); tween=null; controls.update(); return;}
+  tween={t0:performance.now(),d:700,p0:camera.position.clone(),t0v:controls.target.clone(),p1:pos,t1:tgt};
+}
+function focusPart(part){
+  if(!part) return; part=PARTS[part].zeigt||part;
+  const box3=new THREE.Box3(); let any=false;
+  pickables.forEach(m=>{if(m.userData.part===part&&m.visible&&(state.mode!=='compare'||m.userData.slot===(built[0]&&partsOf(state.a).has(part)?0:1))){box3.expandByObject(m);any=true;}});
+  if(!any) return;
+  const c=box3.getCenter(new THREE.Vector3()), size=box3.getSize(new THREE.Vector3()).length();
+  const dir=camera.position.clone().sub(controls.target).normalize();
+  const d=Math.min(Math.max(size*1.9,state.mode==='compare'?0.5:0.34),fitDist());
+  tweenTo(c.clone().addScaledVector(dir,d),c);
+}
+
+function resize(){const r=stage.getBoundingClientRect(); renderer.setSize(r.width,r.height,false); camera.aspect=r.width/Math.max(1,r.height); camera.updateProjectionMatrix();}
+new ResizeObserver(()=>{resize();}).observe(stage);
+
+/* Picking */
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(), tip=document.getElementById('tip');
+let down=null;
+function pick(ev){
+  const r=cv.getBoundingClientRect(); mouse.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(mouse,camera); const hit=ray.intersectObjects(pickables.filter(m=>m.visible),false)[0];
+  return hit?hit.object:null;
+}
+cv.addEventListener('pointermove',ev=>{
+  if(ev.pointerType==='touch') return;
+  const o=pick(ev); const p=o?o.userData.part:null;
+  if(p!==state.hover){state.hover=p; applyHighlights();}
+  cv.classList.toggle('pointing',!!o);
+  if(o){const r=stage.getBoundingClientRect(); tip.hidden=false; tip.style.left=(ev.clientX-r.left)+'px'; tip.style.top=(ev.clientY-r.top)+'px';
+    tip.textContent=PARTS[p].titel+' ('+PARTS[p].intl+')'+(state.mode==='compare'?' · '+BOWS[o.userData.bow].kurzname:'');}
+  else tip.hidden=true;
+});
+cv.addEventListener('pointerleave',()=>{tip.hidden=true; if(state.hover){state.hover=null; applyHighlights();}});
+cv.addEventListener('pointerdown',ev=>{down={x:ev.clientX,y:ev.clientY};});
+cv.addEventListener('pointerup',ev=>{
+  if(!down) return; const moved=Math.hypot(ev.clientX-down.x,ev.clientY-down.y); down=null; if(moved>6) return;
+  const o=pick(ev); selectPart(o?o.userData.part:null,false);
+});
+
+/* ===================================================================== Panel */
+const panel=document.getElementById('panel');
+function list(arr,cls=''){return arr&&arr.length?`<ul class="${cls}">${arr.map(x=>`<li>${x}</li>`).join('')}</ul>`:'';}
+function nm(p){return `${PARTS[p].titel} <span class="intl">(${PARTS[p].intl})</span>`;}
+function chip(p,cls=''){return `<button class="chip ${cls} ${state.part===p?'sel':''}" data-part="${p}">${PARTS[p].titel}</button>`;}
+function partChips(ids,cls=''){return `<div class="chips">${ids.map(p=>chip(p,cls)).join('')}</div>`;}
+function groupedChips(ids,cls=''){
+  return GROUPS.map(([g,label])=>{const sub=ids.filter(p=>PARTS[p].gruppe===g); return sub.length?`<div class="cg"><div class="cgl">${label}</div>${partChips(sub,cls)}</div>`:'';}).join('');
+}
+function wissenFor(bow){const s=partsOf(bow); return WISSEN.filter(k=>s.has(PARTS[k].zeigt));}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function videoList(v){return v&&v.length?`<h3>Videos</h3><ul class="vids">${v.map(([t,u,l])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a> <span class="lang">${l==='de'?'deutsch':'englisch'}</span></li>`).join('')}</ul><p class="sub">Externe Links zu YouTube, öffnen in neuem Tab.</p>`:'';}
+function bauartenHtml(b){return (b.bauarten&&b.bauarten.length?`<h3>Bauarten</h3><div class="bauarten">${b.bauarten.map(([n,t])=>`<div class="ba"><b>${n}</b><p>${t}</p></div>`).join('')}</div>`:'')
+  +(b.teilung?`<div class="callout"><h4>Ein- oder mehrteilig</h4><p>${b.teilung}</p></div>`:'')
+  +(b.klassen?`<h3>Wettkampfklassen</h3><p>${b.klassen}</p>`:'');}
+function specText(bow,key){const s=BOWS[bow].kenndaten[key]; return s?s.w:'–';}
+function has(bow,part){const P=PARTS[part]; return BOWS[bow].teileListe.includes(P.konzept?P.zeigt:part);}
+function bowNote(bow,part){const b=BOWS[bow]; if(has(bow,part)) return {has:true,txt:b.teile[part]||'Vorhanden, Aufbau wie allgemein beschrieben.'}; return {has:false,txt:(b.fehlt&&b.fehlt[part])||'Nicht vorhanden.'};}
+function themenChips(P){const t=(P.themen||[]).filter(k=>PARTS[k]); return t.length?`<h3>Verwandte Themen</h3>${partChips(t)}`:'';}
+
+function partDetail(bow){
+  const P=PARTS[state.part], n=bowNote(bow,state.part), b=BOWS[bow];
+  return `
+    <div class="eyebrow">${P.konzept?'Fachwissen · ':''}${GROUPS.find(g=>g[0]===P.gruppe)[1]}</div>
+    <h2>${P.titel}</h2>
+    <div class="intlbig">${P.intl}</div>
+    ${P.syn?`<p class="sub">Auch: ${P.syn}</p>`:''}
+    <p class="lead">${P.kurz}</p>
+    <p>${P.text}</p>
+    ${P.konzept?'':`<div class="callout"><h4>Beim ${b.name}</h4><p>${n.txt}</p></div>`}
+    ${P.konzept?'':'<button class="btn" data-act="focus">Heranzoomen</button>'}
+    <h3>Merkmale</h3>${list(P.merkmale)}
+    <h3>Für Trainer</h3>${list(P.coaching)}
+    ${videoList(P.videos)}
+    ${themenChips(P)}`;
+}
+function renderSingle(){
+  const b=BOWS[state.bow];
+  if(!state.part){
+    const missing=Object.keys(b.fehlt||{});
+    panel.innerHTML=`
+      <div class="eyebrow">Bogentyp · ${b.zusatz}</div>
+      <h2>${b.name}</h2>
+      <p class="lead">${b.kurz}</p>
+      <p>${b.beschreibung}</p>
+      ${bauartenHtml(b)}
+      <h3>Bauteile</h3>
+      ${groupedChips(b.teileListe)}
+      <p class="sub" style="margin-top:8px">Teil im Modell oder hier anklicken. Alle Begriffe stehen unter „Begriffe“.</p>
+      <h3>Fachwissen</h3>${groupedChips(wissenFor(state.bow))}
+      <h3>Kenndaten</h3>
+      <dl class="specs">${Object.keys(SPEC_LABELS).map(k=>`<dt>${SPEC_LABELS[k]}</dt><dd>${specText(state.bow,k)}</dd>`).join('')}</dl>
+      <h3>Geschichte</h3><p>${b.geschichte}</p>
+      <h3>Für Trainer</h3>${list(b.coaching)}
+      ${missing.length?`<h3>Nicht vorhanden</h3><dl class="specs">${missing.map(p=>`<dt>${PARTS[p].titel}</dt><dd>${b.fehlt[p]}</dd>`).join('')}</dl>`:''}
+      ${videoList(b.videos)}
+      <h3>Zum Vertiefen</h3>${list(b.vertiefung.map(t=>t+' <span class="tag plan">geplant</span>'),'topics')}
+      <p class="note">Vereinfachtes Modell. Größenverhältnisse sind ungefähr realistisch, Details sind schematisch. Recurve-Aufbau nach dem Muster gängiger Takedown-Einsteigerbögen (Wurfarm auf der Zielseite in der Wurfarmtasche).</p>`;
+  } else {
+    const P=PARTS[state.part];
+    panel.innerHTML=`<button class="back" data-act="overview">← Übersicht ${b.name}</button>${partDetail(state.bow)}
+      ${P.konzept?'':`<h3>Bei anderen Bogentypen</h3>
+      <div class="others">${BOW_ORDER.filter(id=>id!==state.bow).map(id=>{const m=bowNote(id,state.part); return `<button class="other ${m.has?'':'absent'}" data-bow="${id}"><b>${BOWS[id].name}</b><span>${m.txt}</span></button>`;}).join('')}</div>`}`;
+  }
+}
+function renderCompare(){
+  const A=BOWS[state.a], B=BOWS[state.b];
+  const opts=sel=>BOW_ORDER.map(id=>`<option value="${id}" ${id===sel?'selected':''}>${BOWS[id].name}</option>`).join('');
+  const SA=partsOf(state.a), SB=partsOf(state.b);
+  const shared=A.teileListe.filter(p=>SB.has(p)), onlyA=A.teileListe.filter(p=>!SB.has(p)), onlyB=B.teileListe.filter(p=>!SA.has(p));
+  let html=`<div class="eyebrow">Vergleich</div><h2>${A.kurzname} <span class="sub" style="font-size:20px">und</span> ${B.kurzname}</h2>
+    <div class="pickers"><label for="selA">Links<select id="selA">${opts(state.a)}</select></label><label for="selB">Rechts<select id="selB">${opts(state.b)}</select></label></div>`;
+  if(state.part){
+    const P=PARTS[state.part], na=bowNote(state.a,state.part), nb=bowNote(state.b,state.part);
+    html+=`<button class="back" data-act="overview" style="margin-top:12px">← Zurück zum Vergleich</button>
+      <div class="eyebrow">${P.intl}</div><h2 style="font-size:28px">${P.titel} <span class="tag ${na.has&&nb.has?'same':'diff'}">${na.has&&nb.has?'bei beiden':'nur bei einem'}</span></h2>
+      <p class="lead">${P.kurz}</p><p>${P.text}</p>
+      <h3>Im Vergleich</h3>
+      <div class="colhead"><div>${A.kurzname}</div><div>${B.kurzname}</div></div>
+      <div class="cvals"><div class="${na.has?'':'sub'}">${na.txt}</div><div class="${nb.has?'':'sub'}">${nb.txt}</div></div>
+      <h3>Für Trainer</h3>${list(P.coaching)}${videoList(P.videos)}${themenChips(P)}`;
+  } else {
+    html+=`<p class="sub">${shared.length} gemeinsame Bauteile, ${onlyA.length+onlyB.length} Unterschiede. Teil anklicken, um beide Bögen direkt zu vergleichen.</p>
+      <h3>Gemeinsame Bauteile</h3>${shared.length?groupedChips(shared):'<p class="sub">Keine.</p>'}
+      <h3>Nur ${A.kurzname}</h3>${onlyA.length?groupedChips(onlyA,'uniq'):'<p class="sub">Keine eigenen Bauteile.</p>'}
+      <h3>Nur ${B.kurzname}</h3>${onlyB.length?groupedChips(onlyB,'uniq'):'<p class="sub">Keine eigenen Bauteile.</p>'}
+      <h3>Kenndaten</h3>
+      <div class="colhead"><div>${A.kurzname}</div><div>${B.kurzname}</div></div>
+      ${Object.keys(SPEC_LABELS).map(k=>{const a=A.kenndaten[k],b=B.kenndaten[k]; let tag=''; if(a&&b&&a.k&&b.k) tag=a.k===b.k?'<span class="tag same">gleich</span>':'<span class="tag diff">anders</span>';
+        return `<div class="crow"><div class="lab"><span>${SPEC_LABELS[k]}</span>${tag}</div><div class="cvals"><div>${a?a.w:'–'}</div><div>${b?b.w:'–'}</div></div></div>`;}).join('')}
+      <p class="note">Beide Modelle stehen im gleichen Maßstab nebeneinander. Rot markierte Teile gibt es nur bei einem der beiden Bögen.</p>`;
+  }
+  panel.innerHTML=html;
+  document.getElementById('selA').onchange=e=>{state.a=e.target.value; state.part=null; rebuild(); render(); goView(state.view);};
+  document.getElementById('selB').onchange=e=>{state.b=e.target.value; state.part=null; rebuild(); render(); goView(state.view);};
+}
+function renderGlossar(){
+  if(state.part){
+    const P=PARTS[state.part];
+    panel.innerHTML=`<button class="back" data-act="overview">← Alle Begriffe</button>${partDetail(has(state.bow,state.part)?state.bow:state.bow)}
+      ${P.konzept?'':`<h3>Vorkommen</h3><div class="others">${BOW_ORDER.map(id=>{const m=bowNote(id,state.part); return `<button class="other ${m.has?'':'absent'}" data-bow="${id}"><b>${BOWS[id].name}</b><span>${m.txt}</span></button>`;}).join('')}</div>`}`;
+    return;
+  }
+  const keys=Object.keys(PARTS);
+  panel.innerHTML=`<div class="eyebrow">Wissensdatenbank</div><h2>Begriffe</h2>
+    <p class="lead">${keys.length} Einträge: deutsche Bezeichnung, internationale Bezeichnung in Klammern.</p>
+    <p class="sub">Eintrag anklicken für Details. Das 3D-Modell wechselt bei Bedarf auf einen Bogen, der das Teil hat.</p>
+    ${GROUPS.map(([g,label])=>{const sub=keys.filter(k=>PARTS[k].gruppe===g); return `<h3>${label}</h3><div class="gloss">${sub.map(k=>{const P=PARTS[k]; const bows=P.konzept?'Fachbegriff':BOW_ORDER.filter(id=>has(id,k)).map(id=>BOWS[id].kurzname).join(', ');
+      return `<button class="gl" data-part="${k}"><span class="gt">${P.titel} <span class="intl">(${P.intl})</span></span>${P.syn?`<span class="gs">Auch: ${P.syn}</span>`:''}<span class="gb">${bows}</span></button>`;}).join('')}</div>`;}).join('')}`;
+}
+function render(){
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-pressed',String(state.mode!=='compare'&&t.dataset.bow===state.bow)));
+  document.getElementById('tabs').hidden=state.mode==='compare';
+  ['single','compare','glossar'].forEach(m=>document.getElementById('m-'+m).setAttribute('aria-pressed',String(state.mode===m)));
+  document.getElementById('t-diff-wrap').hidden=state.mode!=='compare';
+  document.getElementById('legend').hidden=state.mode!=='compare';
+  ({single:renderSingle,compare:renderCompare,glossar:renderGlossar})[state.mode]();
+}
+panel.addEventListener('click',ev=>{
+  const c=ev.target.closest('[data-part]'); if(c){selectPart(c.dataset.part,true); return;}
+  const o=ev.target.closest('[data-bow]'); if(o){const keep=state.part; if(state.mode==='glossar'){state.bow=o.dataset.bow; rebuild(); state.part=keep; applyHighlights(); render(); focusPart(keep); return;} setBow(o.dataset.bow); state.part=keep; applyHighlights(); render(); panel.scrollTop=0; return;}
+  const a=ev.target.closest('[data-act]'); if(!a) return;
+  if(a.dataset.act==='overview'){state.part=null; applyHighlights(); render(); goView(state.view);}
+  if(a.dataset.act==='focus') focusPart(state.part);
+});
+function selectPart(p,focus){
+  if(p&&state.mode==='glossar'&&!has(state.bow,p)&&!PARTS[p].konzept){const alt=BOW_ORDER.find(id=>has(id,p)); if(alt){state.bow=alt; rebuild();}}
+  if(p&&PARTS[p].konzept&&state.mode!=='compare'&&!has(state.bow,p)){const alt=BOW_ORDER.find(id=>has(id,p)); if(alt){state.bow=alt; rebuild();}}
+  if(p&&state.mode!=='compare'&&(ARROW_PARTS.includes(p)||ARROW_PARTS.includes(PARTS[p].zeigt))&&!state.arrow){state.arrow=true; document.getElementById('t-arrow').checked=true; pickables.forEach(m=>{if(m.userData.arrow)m.visible=true;});}
+  state.part=p; applyHighlights(); render(); panel.scrollTop=0;
+  if(p&&focus) focusPart(p);
+}
+
+/* Navigation & Hash */
+const tabs=document.getElementById('tabs');
+tabs.innerHTML=BOW_ORDER.map(id=>`<button class="tab" data-bow="${id}">${BOWS[id].kurzname}</button>`).join('');
+tabs.addEventListener('click',ev=>{const t=ev.target.closest('.tab'); if(t){state.part=null; if(state.mode==='glossar'){state.bow=t.dataset.bow; rebuild(); render(); goView(state.view);} else {setBow(t.dataset.bow); render();}}});
+function setBow(id){state.mode='single'; state.bow=id; rebuild(); setHash(id); goView(state.view);}
+function setMode(m){const prev=state.mode; state.mode=m; state.part=null; if(prev==='compare'||m==='compare') rebuild(); render(); setHash(m==='compare'?'vergleich':m==='glossar'?'begriffe':state.bow); goView(state.view);}
+document.getElementById('m-single').onclick=()=>setMode('single');
+document.getElementById('m-glossar').onclick=()=>setMode('glossar');
+document.getElementById('m-compare').onclick=()=>{if(state.mode!=='compare'){ if(state.bow!==state.b) state.a=state.bow; setMode('compare');}};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goView(b.dataset.view));
+document.getElementById('t-arrow').onchange=e=>{state.arrow=e.target.checked; pickables.forEach(m=>{if(m.userData.arrow)m.visible=state.arrow;}); if(!state.arrow&&state.part&&(ARROW_PARTS.includes(state.part)||ARROW_PARTS.includes(PARTS[state.part].zeigt))){state.part=null; render();}};
+document.getElementById('t-diff').onchange=e=>{state.diff=e.target.checked; applyHighlights();};
+function setHash(h){try{if(location.hash.slice(1)!==h) history.replaceState(null,'','#'+h);}catch(e){}}
+function fromHash(){const h=location.hash.slice(1); if(h==='vergleich'){state.mode='compare';} else if(h==='begriffe'){state.mode='glossar';} else if(BOWS[h]){state.mode='single'; state.bow=h;}}
+window.addEventListener('hashchange',()=>{fromHash(); state.part=null; rebuild(); render(); goView(state.view);});
+new MutationObserver(()=>applyHighlights()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* Beschriftung im Vergleich */
+const labels=[0,1].map(i=>{const d=document.createElement('div'); d.className='bowlabel'; d.hidden=true; stage.appendChild(d); return d;});
+function updateLabels(){
+  const r=stage.getBoundingClientRect();
+  labels.forEach((d,i)=>{
+    if(state.mode!=='compare'||!built[i]){d.hidden=true;return;}
+    const p=V(built[i].g.position.x+0.05,-1.0,0).project(camera);
+    if(p.z>1){d.hidden=true;return;}
+    d.hidden=false; d.innerHTML=`<small>${i?'Rechts':'Links'}</small>${BOWS[built[i].id].kurzname}`;
+    d.style.left=((p.x+1)/2*r.width)+'px'; d.style.top=Math.min(r.height-80,((1-p.y)/2*r.height))+'px';
+  });
+}
+
+function loop(now){
+  if(tween){const k=Math.min(1,(now-tween.t0)/tween.d), e=1-Math.pow(1-k,3);
+    camera.position.lerpVectors(tween.p0,tween.p1,e); controls.target.lerpVectors(tween.t0v,tween.t1,e); if(k>=1) tween=null;}
+  controls.update(); renderer.render(scene,camera); updateLabels(); requestAnimationFrame(loop);
+}
+
+fromHash(); resize(); rebuild(); render(); goView('three',true); requestAnimationFrame(loop);
+</script>
+
